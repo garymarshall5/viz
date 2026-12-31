@@ -1,0 +1,1503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <!-- Apple iOS Web App Full-Screen Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Live Spectrum">
+  <meta name="format-detection" content="telephone=no">
+  <title>LIVE SPECTRUM • HI-FI AUDIO VISUALISER</title>
+
+  <style>
+    /* ============================================================
+       RESET & BASE (iOS 9.3.5 / 12.5.7 / Modern iOS Safe)
+       Standard Flexbox & Inline-Block only. No CSS Grid.
+       ============================================================ */
+    * {
+      -webkit-box-sizing: border-box;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: rgba(0, 0, 0, 0);
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #121316;
+      color: #eef1f6;
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    body {
+      padding: 10px 12px 12px 12px;
+      display: -webkit-box;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-box-orient: vertical;
+      -webkit-flex-direction: column;
+      flex-direction: column;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+      -webkit-box-flex: 1;
+      -webkit-flex: 1 1 auto;
+      flex: 1 1 auto;
+      display: -webkit-box;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-box-orient: vertical;
+      -webkit-flex-direction: column;
+      flex-direction: column;
+      min-height: 100%;
+    }
+
+    /* ============================================================
+       TOP HEADER BAR
+       ============================================================ */
+    .top-header {
+      background-color: #1c1e24;
+      border: 1px solid #2c303b;
+      border-radius: 10px;
+      padding: 8px 14px;
+      margin-bottom: 10px;
+      display: -webkit-box;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-box-align: center;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-box-pack: justify;
+      -webkit-justify-content: space-between;
+      justify-content: space-between;
+      -webkit-flex-shrink: 0;
+      flex-shrink: 0;
+    }
+
+    .header-left {
+      display: -webkit-box;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-box-align: center;
+      -webkit-align-items: center;
+      align-items: center;
+      min-width: 0;
+    }
+
+    .live-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background-color: #5a6275;
+      margin-right: 9px;
+      -webkit-flex-shrink: 0;
+      flex-shrink: 0;
+    }
+
+    .live-dot.listening {
+      background-color: #1db954;
+      box-shadow: 0 0 10px #1db954;
+    }
+
+    .live-dot.demo {
+      background-color: #00e5c3;
+      box-shadow: 0 0 10px #00e5c3;
+    }
+
+    .header-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      color: #d6dce8;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-right {
+      font-size: 11px;
+      font-weight: 600;
+      color: #8b94a8;
+      letter-spacing: 0.6px;
+      display: -webkit-box;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-box-align: center;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-flex-shrink: 0;
+      flex-shrink: 0;
+    }
+
+    .theme-switcher {
+      display: -webkit-box;
+      display: -webkit-flex;
+      display: flex;
+      background-color: #121316;
+      border: 1px solid #2e3340;
+      border-radius: 999px;
+      padding: 2px;
+      margin-left: 10px;
+    }
+
+    .theme-btn {
+      background: transparent;
+      border: 0;
+      border-radius: 999px;
+      color: #8b94a8;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      padding: 4px 10px;
+      cursor: pointer;
+      outline: none;
+      -webkit-appearance: none;
+    }
+
+    .theme-btn.active {
+      background-color: #2c3140;
+      color: #ffffff;
+    }
+
+    /* ============================================================
+       MAIN VISUALISER STAGE (FULL-HEIGHT HERO DISPLAY)
+       ============================================================ */
+    .visualiser-card {
+      background-color: #1c1e24;
+      border: 1px solid #2c303b;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      -webkit-box-flex: 1;
+      -webkit-flex: 1 1 auto;
+      flex: 1 1 auto;
+      display: -webkit-box;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-box-orient: vertical;
+      -webkit-flex-direction: column;
+      flex-direction: column;
+      min-height: 290px;
+    }
+
+    .vis-meta {
+      display: -webkit-box;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-box-align: center;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-box-pack: justify;
+      -webkit-justify-content: space-between;
+      justify-content: space-between;
+      margin-bottom: 9px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: #7c8599;
+      text-transform: uppercase;
+      -webkit-flex-shrink: 0;
+      flex-shrink: 0;
+    }
+
+    .db-meter {
+      color: #00e5c3;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .vis-canvas-wrap {
+      width: 100%;
+      -webkit-box-flex: 1;
+      -webkit-flex: 1 1 auto;
+      flex: 1 1 auto;
+      min-height: 240px;
+      background-color: #0b0c0f;
+      border: 1px solid #252933;
+      border-radius: 8px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    #spectrumCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .freq-labels {
+      display: -webkit-box;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-box-pack: justify;
+      -webkit-justify-content: space-between;
+      justify-content: space-between;
+      padding: 6px 8px 0 8px;
+      font-size: 9px;
+      font-weight: 700;
+      color: #6a7387;
+      letter-spacing: 0.6px;
+      -webkit-flex-shrink: 0;
+      flex-shrink: 0;
+    }
+
+    /* ============================================================
+       CONTROL DECK (MIC LISTENER, SENSITIVITY, PALETTES, STYLES)
+       ============================================================ */
+    .control-deck {
+      background-color: #1c1e24;
+      border: 1px solid #2c303b;
+      border-radius: 12px;
+      padding: 12px 14px;
+      -webkit-flex-shrink: 0;
+      flex-shrink: 0;
+    }
+
+    .deck-top-row {
+      display: -webkit-box;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-box-align: center;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-box-pack: justify;
+      -webkit-justify-content: space-between;
+      justify-content: space-between;
+      -webkit-flex-wrap: wrap;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .mic-controls {
+      display: -webkit-box;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-box-align: center;
+      -webkit-align-items: center;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .btn-primary-mic {
+      background-color: #1db954;
+      border: 1px solid #2ce06b;
+      border-radius: 9px;
+      color: #06180c;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      padding: 11px 18px;
+      margin-right: 8px;
+      cursor: pointer;
+      outline: none;
+      -webkit-appearance: none;
+    }
+
+    .btn-primary-mic.active-mic {
+      background-color: #ff3b30;
+      border-color: #ff6961;
+      color: #ffffff;
+    }
+
+    .btn-secondary {
+      background-color: #14161b;
+      border: 1px solid #2e3340;
+      border-radius: 9px;
+      color: #d6dce8;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      padding: 11px 13px;
+      margin-right: 8px;
+      cursor: pointer;
+      outline: none;
+      -webkit-appearance: none;
+      text-decoration: none;
+      display: inline-block;
+    }
+
+    .btn-secondary.active-toggle {
+      border-color: #00e5c3;
+      color: #00e5c3;
+      background-color: #102424;
+    }
+
+    .btn-spotify-launch {
+      border-color: rgba(29, 185, 84, 0.5);
+      color: #1db954;
+      margin-right: 0;
+    }
+
+    .sliders-group {
+      display: -webkit-box;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-box-align: center;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-flex-wrap: wrap;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+
+    .slider-box {
+      display: -webkit-box;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-box-align: center;
+      -webkit-align-items: center;
+      align-items: center;
+      margin-left: 14px;
+    }
+
+    .slider-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.7px;
+      color: #8b94a8;
+      margin-right: 8px;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .range-slider {
+      width: 115px;
+      height: 6px;
+      -webkit-appearance: none;
+      background: #121316;
+      border: 1px solid #2f3542;
+      border-radius: 999px;
+      outline: none;
+    }
+
+    .range-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #00e5c3;
+      border: 2px solid #121316;
+      cursor: pointer;
+    }
+
+    .slider-val {
+      font-size: 11px;
+      font-weight: 700;
+      color: #d6dce8;
+      margin-left: 7px;
+      min-width: 34px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .deck-mid-row {
+      display: -webkit-box;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-box-align: center;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-flex-wrap: wrap;
+      flex-wrap: wrap;
+      border-top: 1px solid #262a35;
+      padding-top: 9px;
+      margin-bottom: 8px;
+    }
+
+    .deck-bottom-row {
+      display: -webkit-box;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-box-align: center;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-box-pack: justify;
+      -webkit-justify-content: space-between;
+      justify-content: space-between;
+      -webkit-flex-wrap: wrap;
+      flex-wrap: wrap;
+      border-top: 1px solid #262a35;
+      padding-top: 9px;
+    }
+
+    .palette-row, .vis-style-row {
+      display: -webkit-box;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-box-align: center;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-flex-wrap: wrap;
+      flex-wrap: wrap;
+    }
+
+    .palette-label {
+      font-size: 10px;
+      font-weight: 700;
+      color: #778196;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      margin-right: 8px;
+      margin-bottom: 4px;
+    }
+
+    .palette-pill, .vis-pill {
+      background-color: #14161b;
+      border: 1px solid #2d3240;
+      border-radius: 999px;
+      color: #c2cadb;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 11px;
+      margin-right: 6px;
+      margin-bottom: 4px;
+      cursor: pointer;
+      outline: none;
+      -webkit-appearance: none;
+    }
+
+    .palette-pill.active-palette,
+    .vis-pill.active-vis {
+      border-color: #00e5c3;
+      color: #ffffff;
+      background-color: #1c2a30;
+    }
+
+    .status-note {
+      font-size: 11px;
+      color: #8b94a8;
+      margin-top: 2px;
+    }
+
+    .status-note strong {
+      color: #d6dce8;
+    }
+
+    /* Inline Toast Message */
+    .status-toast {
+      display: none;
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      -webkit-transform: translateX(-50%);
+      transform: translateX(-50%);
+      background-color: #1c1e24;
+      border: 1px solid #00e5c3;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 9px 16px;
+      border-radius: 999px;
+      z-index: 999;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+      max-width: 92%;
+      text-align: center;
+    }
+
+    /* ============================================================
+       RESPONSIVE TWEAKS
+       ============================================================ */
+    @media screen and (max-width: 720px) {
+      .slider-box {
+        margin-left: 0;
+        margin-right: 12px;
+        margin-top: 6px;
+      }
+      .range-slider {
+        width: 95px;
+      }
+      .freq-labels span:nth-child(even) {
+        display: none;
+      }
+    }
+
+    /* ============================================================
+       NEW STYLE: MODERN iOS GLASS / AMBIENT THEME (iOS 15–24+)
+       ============================================================ */
+    body.theme-new {
+      background-color: #070b14;
+      background-image: -webkit-radial-gradient(15% 12%, circle, rgba(29, 185, 84, 0.16), rgba(7, 11, 20, 0) 48%),
+                        -webkit-radial-gradient(85% 85%, circle, rgba(0, 229, 195, 0.15), rgba(7, 11, 20, 0) 48%),
+                        -webkit-linear-gradient(160deg, #090f1d 0%, #0d1322 50%, #080b12 100%);
+      background-image: radial-gradient(circle at 15% 12%, rgba(29, 185, 84, 0.16), rgba(7, 11, 20, 0) 48%),
+                        radial-gradient(circle at 85% 85%, rgba(0, 229, 195, 0.15), rgba(7, 11, 20, 0) 48%),
+                        linear-gradient(160deg, #090f1d 0%, #0d1322 50%, #080b12 100%);
+      padding-top: env(safe-area-inset-top, 10px);
+      padding-bottom: env(safe-area-inset-bottom, 12px);
+    }
+
+    body.theme-new .top-header,
+    body.theme-new .visualiser-card,
+    body.theme-new .control-deck {
+      background-color: rgba(24, 29, 43, 0.62);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      backdrop-filter: blur(22px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 18px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    body.theme-new .vis-canvas-wrap {
+      background-color: rgba(6, 9, 16, 0.74);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+    }
+
+    body.theme-new .btn-primary-mic {
+      border-radius: 999px;
+      box-shadow: 0 4px 16px rgba(29, 185, 84, 0.4);
+    }
+
+    body.theme-new .btn-primary-mic.active-mic {
+      box-shadow: 0 4px 16px rgba(255, 59, 48, 0.45);
+    }
+
+    body.theme-new .btn-secondary {
+      background-color: rgba(255, 255, 255, 0.07);
+      border-color: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+    }
+
+    body.theme-new .palette-pill,
+    body.theme-new .vis-pill {
+      background-color: rgba(255, 255, 255, 0.07);
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+
+    body.theme-new .palette-pill.active-palette,
+    body.theme-new .vis-pill.active-vis {
+      border-color: #00e5c3;
+      background-color: rgba(0, 229, 195, 0.18);
+    }
+
+    body.theme-new .theme-switcher {
+      background-color: rgba(8, 12, 22, 0.55);
+      border-color: rgba(255, 255, 255, 0.16);
+    }
+
+    body.theme-new .theme-btn.active {
+      background-color: #00e5c3;
+      color: #061318;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP HEADER -->
+    <div class="top-header">
+      <div class="header-left">
+        <span id="liveDot" class="live-dot"></span>
+        <div class="header-title">LIVE SPECTRUM &bull; GRAPHIC EQUALISER</div>
+      </div>
+      <div class="header-right">
+        <span id="modeStatusBadge">STANDBY</span>
+        <div class="theme-switcher" aria-label="Style Mode">
+          <button type="button" class="theme-btn active" id="btnOldStyle">OLD</button>
+          <button type="button" class="theme-btn" id="btnNewStyle">NEW</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MAIN VISUALISER STAGE -->
+    <div class="visualiser-card">
+      <div class="vis-meta">
+        <span id="visHeaderLeft">32-BAND REAL-TIME FFT ANALYSER &bull; MICROPHONE INPUT</span>
+        <span class="db-meter" id="levelMeter">INPUT: -- dB</span>
+      </div>
+      <div class="vis-canvas-wrap" id="canvasWrap">
+        <canvas id="spectrumCanvas"></canvas>
+      </div>
+      <div class="freq-labels" id="freqLabelsRow">
+        <span>32Hz</span>
+        <span>64Hz</span>
+        <span>125Hz</span>
+        <span>250Hz</span>
+        <span>500Hz</span>
+        <span>1kHz</span>
+        <span>2kHz</span>
+        <span>4kHz</span>
+        <span>8kHz</span>
+        <span>16kHz</span>
+      </div>
+    </div>
+
+    <!-- CONTROL DECK -->
+    <div class="control-deck">
+      <div class="deck-top-row">
+        <div class="mic-controls">
+          <button type="button" class="btn-primary-mic" id="micToggleBtn">START LISTENING (MIC)</button>
+          <button type="button" class="btn-secondary" id="demoToggleBtn">DEMO MODE</button>
+          <a href="https://open.spotify.com/" target="_blank" rel="noopener noreferrer" class="btn-secondary btn-spotify-launch" id="openSpotifyBtn">OPEN SPOTIFY &rarr;</a>
+        </div>
+
+        <div class="sliders-group">
+          <div class="slider-box">
+            <span class="slider-label">SENSITIVITY</span>
+            <input type="range" min="50" max="300" value="150" class="range-slider" id="gainSlider">
+            <span class="slider-val" id="gainVal">1.5x</span>
+          </div>
+          <div class="slider-box">
+            <span class="slider-label">SMOOTHING</span>
+            <input type="range" min="20" max="90" value="72" class="range-slider" id="smoothSlider">
+            <span class="slider-val" id="smoothVal">72%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="deck-mid-row">
+        <div class="vis-style-row">
+          <span class="palette-label">VISUALISER</span>
+          <button type="button" class="vis-pill active-vis" data-vis="bars">Spectrum Bars</button>
+          <button type="button" class="vis-pill" data-vis="mirror">Mirror Bars</button>
+          <button type="button" class="vis-pill" data-vis="radial">Radial Circle</button>
+          <button type="button" class="vis-pill" data-vis="wave">Scope Wave</button>
+        </div>
+      </div>
+
+      <div class="deck-bottom-row">
+        <div class="palette-row">
+          <span class="palette-label">LED PALETTE</span>
+          <button type="button" class="palette-pill active-palette" data-palette="hifi">Hi-Fi Classic</button>
+          <button type="button" class="palette-pill" data-palette="spotify">Spotify Green</button>
+          <button type="button" class="palette-pill" data-palette="amber">Warm Amber</button>
+          <button type="button" class="palette-pill" data-palette="cyan">Ice Cyan</button>
+        </div>
+        <div class="status-note" id="statusNote">
+          <strong>Tip:</strong> Play Spotify on speakers &amp; tap <strong>START LISTENING</strong>.
+        </div>
+      </div>
+    </div>
+
+    <!-- INLINE STATUS TOAST -->
+    <div class="status-toast" id="statusToast"></div>
+  </div>
+
+  <script>
+    /* ============================================================
+       STRICTLY CLASSIC ES5 JAVASCRIPT ONLY
+       Real-time Web Audio API Mic FFT + Multi-Mode Visualiser
+       ============================================================ */
+    (function () {
+      'use strict';
+
+      /* ----------------------------------------------------------
+         1. STATE & AUDIO OBJECTS
+         ---------------------------------------------------------- */
+      var state = {
+        mode: 'standby',    // 'standby', 'mic', 'demo'
+        styleMode: 'old',   // 'old', 'new'
+        palette: 'hifi',    // 'hifi', 'spotify', 'amber', 'cyan'
+        visType: 'bars',    // 'bars', 'mirror', 'radial', 'wave'
+        sensitivity: 1.5,
+        smoothing: 0.72
+      };
+
+      var audioCtx = null;
+      var analyser = null;
+      var micStream = null;
+      var micSource = null;
+      var freqData = null;
+      var timeData = null;
+
+      /* ----------------------------------------------------------
+         2. DOM REFERENCES
+         ---------------------------------------------------------- */
+      var liveDot = document.getElementById('liveDot');
+      var modeStatusBadge = document.getElementById('modeStatusBadge');
+      var visHeaderLeft = document.getElementById('visHeaderLeft');
+      var levelMeter = document.getElementById('levelMeter');
+      var freqLabelsRow = document.getElementById('freqLabelsRow');
+      var statusNote = document.getElementById('statusNote');
+      var statusToast = document.getElementById('statusToast');
+
+      var btnOldStyle = document.getElementById('btnOldStyle');
+      var btnNewStyle = document.getElementById('btnNewStyle');
+      var micToggleBtn = document.getElementById('micToggleBtn');
+      var demoToggleBtn = document.getElementById('demoToggleBtn');
+      var openSpotifyBtn = document.getElementById('openSpotifyBtn');
+
+      var gainSlider = document.getElementById('gainSlider');
+      var gainVal = document.getElementById('gainVal');
+      var smoothSlider = document.getElementById('smoothSlider');
+      var smoothVal = document.getElementById('smoothVal');
+
+      var canvas = document.getElementById('spectrumCanvas');
+      var canvasWrap = document.getElementById('canvasWrap');
+      var ctx = canvas ? canvas.getContext('2d') : null;
+
+      var toastTimer = null;
+
+      function showToast(msg) {
+        if (!statusToast) { return; }
+        statusToast.innerHTML = msg;
+        statusToast.style.display = 'block';
+        if (toastTimer) { clearTimeout(toastTimer); }
+        toastTimer = setTimeout(function () {
+          statusToast.style.display = 'none';
+        }, 4200);
+      }
+
+      /* ----------------------------------------------------------
+         3. STYLE & UI UPDATES
+         ---------------------------------------------------------- */
+      function applyStyleMode(mode) {
+        state.styleMode = (mode === 'new') ? 'new' : 'old';
+        if (state.styleMode === 'new') {
+          document.body.className = 'theme-new';
+          if (btnOldStyle) { btnOldStyle.className = 'theme-btn'; }
+          if (btnNewStyle) { btnNewStyle.className = 'theme-btn active'; }
+        } else {
+          document.body.className = '';
+          if (btnOldStyle) { btnOldStyle.className = 'theme-btn active'; }
+          if (btnNewStyle) { btnNewStyle.className = 'theme-btn'; }
+        }
+        try {
+          if (window.localStorage) {
+            window.localStorage.setItem('liveSpectrumStyle', state.styleMode);
+          }
+        } catch (e) {}
+      }
+
+      function updateModeUI() {
+        var modeName = '32-BAND SPECTRUM';
+        if (state.visType === 'mirror') { modeName = 'SYMMETRIC MIRROR BARS'; }
+        else if (state.visType === 'radial') { modeName = 'RADIAL FREQUENCY RING'; }
+        else if (state.visType === 'wave') { modeName = 'DUAL-TRACE OSCILLOSCOPE'; }
+
+        if (freqLabelsRow) {
+          freqLabelsRow.style.display = (state.visType === 'bars' || state.visType === 'mirror') ? '' : 'none';
+        }
+
+        if (state.mode === 'mic') {
+          if (liveDot) { liveDot.className = 'live-dot listening'; }
+          if (modeStatusBadge) { modeStatusBadge.innerHTML = 'MIC LISTENING'; }
+          if (micToggleBtn) {
+            micToggleBtn.innerHTML = 'STOP LISTENING';
+            micToggleBtn.className = 'btn-primary-mic active-mic';
+          }
+          if (demoToggleBtn) { demoToggleBtn.className = 'btn-secondary'; }
+          if (visHeaderLeft) { visHeaderLeft.innerHTML = modeName + ' &bull; LIVE MICROPHONE'; }
+          if (statusNote) { statusNote.innerHTML = '<strong>Listening:</strong> Reacting to live room audio.'; }
+        } else if (state.mode === 'demo') {
+          if (liveDot) { liveDot.className = 'live-dot demo'; }
+          if (modeStatusBadge) { modeStatusBadge.innerHTML = 'DEMO VISUALISER'; }
+          if (micToggleBtn) {
+            micToggleBtn.innerHTML = 'START LISTENING (MIC)';
+            micToggleBtn.className = 'btn-primary-mic';
+          }
+          if (demoToggleBtn) { demoToggleBtn.className = 'btn-secondary active-toggle'; }
+          if (visHeaderLeft) { visHeaderLeft.innerHTML = modeName + ' &bull; AMBIENT DEMO MODE'; }
+          if (statusNote) { statusNote.innerHTML = '<strong>Demo Mode:</strong> Simulated beat motion (tap Start Listening for mic).'; }
+        } else {
+          if (liveDot) { liveDot.className = 'live-dot'; }
+          if (modeStatusBadge) { modeStatusBadge.innerHTML = 'STANDBY'; }
+          if (micToggleBtn) {
+            micToggleBtn.innerHTML = 'START LISTENING (MIC)';
+            micToggleBtn.className = 'btn-primary-mic';
+          }
+          if (demoToggleBtn) { demoToggleBtn.className = 'btn-secondary'; }
+          if (levelMeter) { levelMeter.innerHTML = 'INPUT: -- dB'; }
+          if (visHeaderLeft) { visHeaderLeft.innerHTML = modeName + ' &bull; MICROPHONE INPUT'; }
+          if (statusNote) { statusNote.innerHTML = '<strong>Tip:</strong> Play Spotify on speakers &amp; tap <strong>START LISTENING</strong>.'; }
+        }
+      }
+
+      /* ----------------------------------------------------------
+         4. MICROPHONE & WEB AUDIO API ENGINE
+         ---------------------------------------------------------- */
+      function stopMicrophone() {
+        if (micStream) {
+          var tracks = micStream.getTracks ? micStream.getTracks() : [];
+          var t;
+          for (t = 0; t < tracks.length; t++) {
+            try { tracks[t].stop(); } catch (e) {}
+          }
+          micStream = null;
+        }
+        if (micSource) {
+          try { micSource.disconnect(); } catch (e) {}
+          micSource = null;
+        }
+        if (state.mode === 'mic') {
+          state.mode = 'standby';
+          updateModeUI();
+        }
+      }
+
+      function setupAudioNodes(stream) {
+        var AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) {
+          showToast('Web Audio API not supported on this browser.');
+          state.mode = 'demo';
+          updateModeUI();
+          return;
+        }
+
+        if (!audioCtx) {
+          audioCtx = new AudioCtx();
+        }
+        if (audioCtx.state === 'suspended' && typeof audioCtx.resume === 'function') {
+          audioCtx.resume();
+        }
+
+        micStream = stream;
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 2048;
+        analyser.smoothingTimeConstant = state.smoothing;
+        analyser.minDecibels = -85;
+        analyser.maxDecibels = -18;
+
+        micSource = audioCtx.createMediaStreamSource(stream);
+        micSource.connect(analyser);
+
+        freqData = new Uint8Array(analyser.frequencyBinCount);
+        timeData = new Uint8Array(analyser.fftSize);
+
+        state.mode = 'mic';
+        updateModeUI();
+        showToast('Microphone active! Play music nearby to see live levels.');
+      }
+
+      function startMicrophone() {
+        var hasModernGUM = navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function';
+        var legacyGUM = navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia;
+
+        if (!hasModernGUM && !legacyGUM) {
+          showToast('This Safari version blocks web microphone access. Switching to Demo Mode.');
+          state.mode = 'demo';
+          updateModeUI();
+          return;
+        }
+
+        var constraints = {
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false
+          },
+          video: false
+        };
+
+        var onError = function (err) {
+          if (hasModernGUM && constraints.audio !== true) {
+            navigator.mediaDevices.getUserMedia({ audio: true, video: false }).then(
+              setupAudioNodes,
+              function (err2) {
+                var reason = (err2 && err2.name) ? err2.name : 'Permission denied';
+                showToast('Mic unavailable (' + reason + '). Needs HTTPS & mic permission.');
+                state.mode = 'standby';
+                updateModeUI();
+              }
+            );
+          } else {
+            var msg = (err && err.name) ? err.name : 'Permission denied';
+            showToast('Mic unavailable (' + msg + '). Needs HTTPS & mic permission.');
+            state.mode = 'standby';
+            updateModeUI();
+          }
+        };
+
+        if (hasModernGUM) {
+          navigator.mediaDevices.getUserMedia(constraints).then(setupAudioNodes, onError);
+        } else {
+          legacyGUM.call(navigator, { audio: true, video: false }, setupAudioNodes, onError);
+        }
+      }
+
+      function toggleMicrophone() {
+        if (state.mode === 'mic') {
+          stopMicrophone();
+        } else {
+          startMicrophone();
+        }
+      }
+
+      function toggleDemoMode() {
+        if (state.mode === 'mic') {
+          stopMicrophone();
+        }
+        state.mode = (state.mode === 'demo') ? 'standby' : 'demo';
+        updateModeUI();
+      }
+
+      /* ----------------------------------------------------------
+         5. MULTI-MODE AUDIO VISUALISER RENDERER
+         ---------------------------------------------------------- */
+      var NUM_BANDS = 32;
+      var NUM_SEGMENTS = 18;
+      var bandValues = [];
+      var peakValues = [];
+      var peakHoldCounters = [];
+      var phase = 0;
+      var visWidth = 640;
+      var visHeight = 260;
+
+      var initIdx;
+      for (initIdx = 0; initIdx < NUM_BANDS; initIdx++) {
+        bandValues.push(0.04);
+        peakValues.push(0.04);
+        peakHoldCounters.push(0);
+      }
+
+      var raf = window.requestAnimationFrame ||
+                window.webkitRequestAnimationFrame ||
+                function (cb) { return setTimeout(cb, 1000 / 30); };
+
+      function resizeCanvas() {
+        if (!canvas || !canvasWrap || !ctx) { return; }
+        var rect = canvasWrap.getBoundingClientRect();
+        visWidth = Math.max(280, Math.floor(rect.width || 640));
+        visHeight = Math.max(200, Math.floor(rect.height || 260));
+        var dpr = window.devicePixelRatio || 1;
+        if (dpr > 2) { dpr = 2; }
+
+        canvas.width = visWidth * dpr;
+        canvas.height = visHeight * dpr;
+        if (typeof ctx.setTransform === 'function') {
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+      }
+
+      function getSegmentColor(segIndex, totalSegments) {
+        var r = segIndex / Math.max(1, totalSegments - 1);
+        if (state.palette === 'spotify') {
+          if (r < 0.55) { return '#1db954'; }
+          if (r < 0.82) { return '#52f288'; }
+          return '#d8ffe5';
+        }
+        if (state.palette === 'amber') {
+          if (r < 0.40) { return '#ff9f1c'; }
+          if (r < 0.78) { return '#ff5a1f'; }
+          return '#ff2a4b';
+        }
+        if (state.palette === 'cyan') {
+          if (r < 0.45) { return '#00a8ff'; }
+          if (r < 0.80) { return '#00e5c3'; }
+          return '#c8fff7';
+        }
+        if (r < 0.28) { return '#00e5c3'; }
+        if (r < 0.56) { return '#26df6c'; }
+        if (r < 0.78) { return '#f6d433'; }
+        if (r < 0.90) { return '#ff7a29'; }
+        return '#ff3b30';
+      }
+
+      function getPaletteScopeColors() {
+        if (state.palette === 'spotify') { return ['#1db954', '#7dffab']; }
+        if (state.palette === 'amber') { return ['#ff9f1c', '#ff3b30']; }
+        if (state.palette === 'cyan') { return ['#00e5c3', '#4da6ff']; }
+        return ['#00e5c3', '#ff7a29'];
+      }
+
+      function createModernGradient(topY, bottomY) {
+        var g = ctx.createLinearGradient(0, bottomY, 0, topY);
+        if (state.palette === 'spotify') {
+          g.addColorStop(0.0, '#138a3d');
+          g.addColorStop(0.55, '#1db954');
+          g.addColorStop(1.0, '#a8ffc4');
+        } else if (state.palette === 'amber') {
+          g.addColorStop(0.0, '#ff9f1c');
+          g.addColorStop(0.6, '#ff5a1f');
+          g.addColorStop(1.0, '#ff2a4b');
+        } else if (state.palette === 'cyan') {
+          g.addColorStop(0.0, '#0077ff');
+          g.addColorStop(0.55, '#00e5c3');
+          g.addColorStop(1.0, '#d9fff9');
+        } else {
+          g.addColorStop(0.0, '#00e5c3');
+          g.addColorStop(0.45, '#26df6c');
+          g.addColorStop(0.75, '#f6d433');
+          g.addColorStop(1.0, '#ff3b30');
+        }
+        return g;
+      }
+
+      function computeBandsFromMic() {
+        analyser.getByteFrequencyData(freqData);
+        analyser.getByteTimeDomainData(timeData);
+
+        var sampleRate = audioCtx ? audioCtx.sampleRate : 44100;
+        var binCount = freqData.length;
+        var nyquist = sampleRate / 2;
+        var minFreq = 32;
+        var maxFreq = Math.min(16000, nyquist);
+        var logMin = Math.log(minFreq);
+        var logMax = Math.log(maxFreq);
+
+        var i, totalEnergy = 0;
+        for (i = 0; i < NUM_BANDS; i++) {
+          var fLow = Math.exp(logMin + (logMax - logMin) * (i / NUM_BANDS));
+          var fHigh = Math.exp(logMin + (logMax - logMin) * ((i + 1) / NUM_BANDS));
+
+          var binLow = Math.floor((fLow / nyquist) * binCount);
+          var binHigh = Math.ceil((fHigh / nyquist) * binCount);
+          if (binLow < 1) { binLow = 1; }
+          if (binHigh <= binLow) { binHigh = binLow + 1; }
+          if (binHigh >= binCount) { binHigh = binCount - 1; }
+
+          var sum = 0;
+          var count = 0;
+          var b;
+          for (b = binLow; b <= binHigh; b++) {
+            sum += freqData[b];
+            count++;
+          }
+          var avg = count > 0 ? (sum / count) / 255 : 0;
+          var tilt = 0.85 + (i / NUM_BANDS) * 0.45;
+          var val = Math.min(1.0, avg * state.sensitivity * tilt);
+
+          bandValues[i] = val;
+          totalEnergy += val;
+        }
+
+        if (levelMeter) {
+          var avgNorm = totalEnergy / NUM_BANDS;
+          var approxDb = avgNorm > 0.005 ? Math.round(-60 + avgNorm * 60) : -60;
+          levelMeter.innerHTML = 'INPUT: ' + (approxDb <= -60 ? '-60 dB' : approxDb + ' dB');
+        }
+      }
+
+      function computeBandsSimulated(isDemo) {
+        phase += isDemo ? 0.095 : 0.025;
+        var i;
+        for (i = 0; i < NUM_BANDS; i++) {
+          var normPos = i / (NUM_BANDS - 1);
+          var eqCurve = 1.0 - Math.pow(Math.abs(normPos - 0.32), 1.4) * 0.82;
+          var target;
+          if (isDemo) {
+            var beat = Math.sin(phase * 2.2 + i * 0.34) * 0.28 +
+                       Math.cos(phase * 3.8 - i * 0.52) * 0.22 +
+                       Math.sin(phase * 1.15 + i * 0.14) * 0.20;
+            var jitter = (Math.random() - 0.5) * 0.22;
+            target = Math.max(0.05, Math.min(0.98, (0.45 + beat + jitter) * eqCurve * (state.sensitivity / 1.5)));
+          } else {
+            target = 0.03 + (Math.sin(phase * 1.2 + i * 0.25) + 1) * 0.025 * eqCurve;
+          }
+          bandValues[i] += (target - bandValues[i]) * (isDemo ? 0.3 : 0.15);
+        }
+        if (isDemo && levelMeter) {
+          var demoDb = Math.round(-22 + Math.sin(phase * 2.1) * 8);
+          levelMeter.innerHTML = 'DEMO: ' + demoDb + ' dB';
+        }
+      }
+
+      function updatePeaks() {
+        var i;
+        for (i = 0; i < NUM_BANDS; i++) {
+          var val = bandValues[i];
+          if (val >= peakValues[i]) {
+            peakValues[i] = val;
+            peakHoldCounters[i] = 20;
+          } else if (peakHoldCounters[i] > 0) {
+            peakHoldCounters[i] -= 1;
+          } else {
+            peakValues[i] -= 0.014;
+            if (peakValues[i] < val) { peakValues[i] = val; }
+          }
+        }
+      }
+
+      function drawOscilloscope(padX, usableW, scopeTop, scopeH) {
+        var scopeMid = scopeTop + scopeH * 0.5;
+        var scopeColors = getPaletteScopeColors();
+
+        ctx.strokeStyle = '#202531';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padX, scopeMid);
+        ctx.lineTo(visWidth - padX, scopeMid);
+        ctx.stroke();
+
+        var x, nx;
+        if (state.mode === 'mic' && timeData) {
+          var len = timeData.length;
+          var sliceStep = Math.max(1, Math.floor(len / (usableW / 2)));
+
+          // Secondary delayed trace
+          ctx.strokeStyle = scopeColors[1];
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          var idx2 = 0;
+          for (x = padX; x <= visWidth - padX; x += 2) {
+            var sIdx2 = (idx2 * sliceStep + 48) % len;
+            var norm2 = (timeData[sIdx2] - 128) / 128;
+            var y2 = scopeMid + norm2 * (scopeH * 0.44) * Math.min(2.2, state.sensitivity);
+            if (x === padX) { ctx.moveTo(x, y2); } else { ctx.lineTo(x, y2); }
+            idx2++;
+          }
+          ctx.stroke();
+
+          // Primary trace
+          ctx.strokeStyle = scopeColors[0];
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          var idx1 = 0;
+          for (x = padX; x <= visWidth - padX; x += 2) {
+            var sIdx1 = (idx1 * sliceStep) % len;
+            var norm1 = (timeData[sIdx1] - 128) / 128;
+            var y1 = scopeMid + norm1 * (scopeH * 0.46) * Math.min(2.2, state.sensitivity);
+            if (x === padX) { ctx.moveTo(x, y1); } else { ctx.lineTo(x, y1); }
+            idx1++;
+          }
+          ctx.stroke();
+        } else {
+          var amp1 = (state.mode === 'demo') ? (scopeH * 0.36) : (scopeH * 0.14);
+          var amp2 = (state.mode === 'demo') ? (scopeH * 0.25) : (scopeH * 0.09);
+          var yA, yB;
+
+          ctx.strokeStyle = scopeColors[0];
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          for (x = padX; x <= visWidth - padX; x += 4) {
+            nx = (x - padX) / usableW;
+            yA = scopeMid +
+                 Math.sin(nx * 13.0 + phase * 1.9) * amp1 * Math.sin(nx * Math.PI) +
+                 Math.sin(nx * 27.0 - phase * 1.2) * (amp1 * 0.28);
+            if (x === padX) { ctx.moveTo(x, yA); } else { ctx.lineTo(x, yA); }
+          }
+          ctx.stroke();
+
+          ctx.strokeStyle = scopeColors[1];
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          for (x = padX; x <= visWidth - padX; x += 4) {
+            nx = (x - padX) / usableW;
+            yB = scopeMid +
+                 Math.cos(nx * 10.5 - phase * 1.55) * amp2 * Math.sin(nx * Math.PI) +
+                 Math.sin(nx * 21.0 + phase * 2.2) * (amp2 * 0.25);
+            if (x === padX) { ctx.moveTo(x, yB); } else { ctx.lineTo(x, yB); }
+          }
+          ctx.stroke();
+        }
+      }
+
+      function drawClassicBars(isNewStyle) {
+        var padX = 12;
+        var usableW = visWidth - padX * 2;
+        var barAreaTop = 10;
+        var barAreaHeight = Math.floor(visHeight * 0.68);
+
+        // Grid lines
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
+        ctx.lineWidth = 1;
+        var g;
+        for (g = 1; g < 5; g++) {
+          var gy = Math.floor(barAreaTop + (barAreaHeight / 5) * g) + 0.5;
+          ctx.beginPath();
+          ctx.moveTo(padX, gy);
+          ctx.lineTo(visWidth - padX, gy);
+          ctx.stroke();
+        }
+
+        var barGap = 4;
+        var barW = Math.floor((usableW - barGap * (NUM_BANDS - 1)) / NUM_BANDS);
+        if (barW < 3) { barW = 3; }
+        var segGap = 2;
+        var segH = Math.floor((barAreaHeight - segGap * (NUM_SEGMENTS - 1)) / NUM_SEGMENTS);
+        if (segH < 2) { segH = 2; }
+        var modernGrad = isNewStyle ? createModernGradient(barAreaTop, barAreaTop + barAreaHeight) : null;
+
+        var i, s;
+        for (i = 0; i < NUM_BANDS; i++) {
+          var val = bandValues[i];
+          var bx = padX + i * (barW + barGap);
+          if (isNewStyle) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+            ctx.fillRect(bx, barAreaTop, barW, barAreaHeight);
+            var fullH = Math.max(3, Math.floor(val * barAreaHeight));
+            var topY = barAreaTop + barAreaHeight - fullH;
+            ctx.fillStyle = modernGrad;
+            ctx.fillRect(bx, topY, barW, fullH);
+
+            var peakY = barAreaTop + barAreaHeight - Math.floor(peakValues[i] * barAreaHeight);
+            if (peakY < barAreaTop) { peakY = barAreaTop; }
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+            ctx.fillRect(bx, peakY, barW, 3);
+          } else {
+            var litCount = Math.round(val * NUM_SEGMENTS);
+            var peakSeg = Math.min(NUM_SEGMENTS - 1, Math.floor(peakValues[i] * NUM_SEGMENTS));
+            for (s = 0; s < NUM_SEGMENTS; s++) {
+              var sy = barAreaTop + barAreaHeight - (s + 1) * (segH + segGap);
+              ctx.fillStyle = (s < litCount) ? getSegmentColor(s, NUM_SEGMENTS) : '#171b24';
+              ctx.fillRect(bx, sy, barW, segH);
+            }
+            if (peakSeg > 0) {
+              var py = barAreaTop + barAreaHeight - (peakSeg + 1) * (segH + segGap);
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(bx, py, barW, Math.max(2, segH - 1));
+            }
+          }
+        }
+
+        var scopeTop = barAreaTop + barAreaHeight + 8;
+        var scopeH = visHeight - scopeTop - 6;
+        drawOscilloscope(padX, usableW, scopeTop, scopeH);
+      }
+
+      function drawMirrorBars(isNewStyle) {
+        var padX = 12;
+        var usableW = visWidth - padX * 2;
+        var midY = Math.floor(visHeight * 0.5);
+        var maxHalfH = midY - 16;
+
+        // Center axis line
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padX, midY + 0.5);
+        ctx.lineTo(visWidth - padX, midY + 0.5);
+        ctx.stroke();
+
+        var barGap = 4;
+        var barW = Math.floor((usableW - barGap * (NUM_BANDS - 1)) / NUM_BANDS);
+        if (barW < 3) { barW = 3; }
+
+        var i;
+        for (i = 0; i < NUM_BANDS; i++) {
+          var val = bandValues[i];
+          var bx = padX + i * (barW + barGap);
+          var halfH = Math.max(2, Math.floor(val * maxHalfH));
+          var color = getSegmentColor(Math.floor(val * (NUM_SEGMENTS - 1)), NUM_SEGMENTS);
+
+          // Upper bar
+          ctx.fillStyle = isNewStyle ? createModernGradient(midY - maxHalfH, midY) : color;
+          ctx.fillRect(bx, midY - halfH, barW, halfH - 1);
+
+          // Lower reflected bar (slightly dimmer)
+          ctx.save();
+          ctx.globalAlpha = 0.45;
+          ctx.fillRect(bx, midY + 2, barW, Math.floor(halfH * 0.85));
+          ctx.restore();
+
+          // Peak cap top
+          var peakH = Math.floor(peakValues[i] * maxHalfH);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(bx, midY - peakH - 2, barW, 2);
+        }
+      }
+
+      function drawRadialCircle() {
+        var cx = visWidth * 0.5;
+        var cy = visHeight * 0.5;
+        var minDim = Math.min(visWidth, visHeight);
+        var innerR = Math.floor(minDim * 0.22);
+        var maxBarLen = Math.floor(minDim * 0.25);
+
+        // Compute bass pulse from first 4 bands
+        var bass = (bandValues[0] + bandValues[1] + bandValues[2] + bandValues[3]) * 0.25;
+        var pulsedR = innerR + bass * 10;
+
+        var scopeColors = getPaletteScopeColors();
+
+        // Inner glow ring
+        ctx.strokeStyle = scopeColors[0];
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, pulsedR - 4, 0, Math.PI * 2, false);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(cx, cy, innerR + maxBarLen, 0, Math.PI * 2, false);
+        ctx.stroke();
+
+        var totalSpokes = 64;
+        var i;
+        for (i = 0; i < totalSpokes; i++) {
+          var bandIdx = i % NUM_BANDS;
+          var val = bandValues[bandIdx];
+          var angle = (i / totalSpokes) * Math.PI * 2 - Math.PI * 0.5;
+          var barLen = Math.max(4, val * maxBarLen);
+
+          var x1 = cx + Math.cos(angle) * pulsedR;
+          var y1 = cy + Math.sin(angle) * pulsedR;
+          var x2 = cx + Math.cos(angle) * (pulsedR + barLen);
+          var y2 = cy + Math.sin(angle) * (pulsedR + barLen);
+
+          ctx.strokeStyle = getSegmentColor(Math.floor(val * (NUM_SEGMENTS - 1)), NUM_SEGMENTS);
+          ctx.lineWidth = Math.max(2, Math.floor((Math.PI * 2 * innerR) / totalSpokes * 0.58));
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+        }
+        ctx.lineCap = 'butt';
+      }
+
+      function drawFullWave() {
+        var padX = 14;
+        var usableW = visWidth - padX * 2;
+        var scopeTop = 14;
+        var scopeH = visHeight - 28;
+
+        // Horizontal reference grid
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+        ctx.lineWidth = 1;
+        var g;
+        for (g = 1; g < 4; g++) {
+          var gy = Math.floor(scopeTop + (scopeH / 4) * g) + 0.5;
+          ctx.beginPath();
+          ctx.moveTo(padX, gy);
+          ctx.lineTo(visWidth - padX, gy);
+          ctx.stroke();
+        }
+
+        drawOscilloscope(padX, usableW, scopeTop, scopeH);
+      }
+
+      function drawVisualiser() {
+        if (!ctx) { return; }
+
+        if (state.mode === 'mic' && analyser && freqData && timeData) {
+          computeBandsFromMic();
+        } else {
+          computeBandsSimulated(state.mode === 'demo');
+        }
+        updatePeaks();
+
+        var isNewStyle = state.styleMode === 'new';
+        ctx.fillStyle = isNewStyle ? '#070a13' : '#0b0c0f';
+        ctx.fillRect(0, 0, visWidth, visHeight);
+
+        if (state.visType === 'mirror') {
+          drawMirrorBars(isNewStyle);
+        } else if (state.visType === 'radial') {
+          drawRadialCircle();
+        } else if (state.visType === 'wave') {
+          drawFullWave();
+        } else {
+          drawClassicBars(isNewStyle);
+        }
+
+        raf(drawVisualiser);
+      }
+
+      /* ----------------------------------------------------------
+         6. EVENT BINDINGS & INIT
+         ---------------------------------------------------------- */
+      function bindEvents() {
+        if (btnOldStyle) {
+          btnOldStyle.addEventListener('click', function () { applyStyleMode('old'); }, false);
+        }
+        if (btnNewStyle) {
+          btnNewStyle.addEventListener('click', function () { applyStyleMode('new'); }, false);
+        }
+        if (micToggleBtn) {
+          micToggleBtn.addEventListener('click', toggleMicrophone, false);
+        }
+        if (demoToggleBtn) {
+          demoToggleBtn.addEventListener('click', toggleDemoMode, false);
+        }
+
+        if (openSpotifyBtn) {
+          openSpotifyBtn.addEventListener('click', function (e) {
+            var ua = navigator.userAgent || '';
+            var isLegacyIOS = /iPad|iPhone|iPod/.test(ua) && (/OS 9_|OS 10_|OS 11_|OS 12_/.test(ua));
+            if (isLegacyIOS) {
+              if (e && e.preventDefault) { e.preventDefault(); }
+              window.location.href = 'spotify://';
+            }
+          }, false);
+        }
+
+        if (gainSlider) {
+          var onGain = function () {
+            var raw = parseInt(gainSlider.value, 10);
+            state.sensitivity = raw / 100;
+            if (gainVal) { gainVal.innerHTML = state.sensitivity.toFixed(1) + 'x'; }
+          };
+          gainSlider.addEventListener('input', onGain, false);
+          gainSlider.addEventListener('change', onGain, false);
+        }
+
+        if (smoothSlider) {
+          var onSmooth = function () {
+            var raw = parseInt(smoothSlider.value, 10);
+            state.smoothing = raw / 100;
+            if (smoothVal) { smoothVal.innerHTML = raw + '%'; }
+            if (analyser) { analyser.smoothingTimeConstant = state.smoothing; }
+          };
+          smoothSlider.addEventListener('input', onSmooth, false);
+          smoothSlider.addEventListener('change', onSmooth, false);
+        }
+
+        var visBtns = document.querySelectorAll('.vis-pill');
+        var v;
+        for (v = 0; v < visBtns.length; v++) {
+          visBtns[v].addEventListener('click', function () {
+            state.visType = this.getAttribute('data-vis') || 'bars';
+            var j;
+            for (j = 0; j < visBtns.length; j++) {
+              visBtns[j].className = (visBtns[j] === this) ? 'vis-pill active-vis' : 'vis-pill';
+            }
+            updateModeUI();
+            try {
+              if (window.localStorage) {
+                window.localStorage.setItem('liveSpectrumVisType', state.visType);
+              }
+            } catch (e) {}
+          }, false);
+        }
+
+        var paletteBtns = document.querySelectorAll('.palette-pill');
+        var p;
+        for (p = 0; p < paletteBtns.length; p++) {
+          paletteBtns[p].addEventListener('click', function () {
+            state.palette = this.getAttribute('data-palette') || 'hifi';
+            var j;
+            for (j = 0; j < paletteBtns.length; j++) {
+              paletteBtns[j].className = (paletteBtns[j] === this) ? 'palette-pill active-palette' : 'palette-pill';
+            }
+          }, false);
+        }
+
+        window.addEventListener('resize', resizeCanvas, false);
+        window.addEventListener('orientationchange', function () {
+          setTimeout(resizeCanvas, 200);
+        }, false);
+      }
+
+      function initApp() {
+        try {
+          var savedStyle = 'old';
+          var savedVis = 'bars';
+          try {
+            if (window.localStorage) {
+              savedStyle = window.localStorage.getItem('liveSpectrumStyle') || 'old';
+              savedVis = window.localStorage.getItem('liveSpectrumVisType') || 'bars';
+            }
+          } catch (e) {}
+          applyStyleMode(savedStyle);
+          state.visType = savedVis;
+
+          var visBtns = document.querySelectorAll('.vis-pill');
+          var j;
+          for (j = 0; j < visBtns.length; j++) {
+            var isMatch = (visBtns[j].getAttribute('data-vis') === savedVis);
+            visBtns[j].className = isMatch ? 'vis-pill active-vis' : 'vis-pill';
+          }
+
+          bindEvents();
+          updateModeUI();
+          resizeCanvas();
+          raf(drawVisualiser);
+        } catch (err) {
+          showToast('Init error: ' + err.message);
+        }
+      }
+
+      initApp();
+    })();
+  </script>
+</body>
+</html>
