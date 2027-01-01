@@ -214,6 +214,11 @@
           <option value="lines">Vertical Lasers</option>
           <option value="blocks">Horizon Blocks</option>
           <option value="hifi">80s HiFi Stack</option>
+          <option value="ecg">ECG Heartbeat</option>
+          <option value="ribbons">Ribbon Stack</option>
+          <option value="seismo">Seismograph</option>
+          <option value="radar">Radar Sweep</option>
+          <option value="horizon">Horizon Grid</option>
         </select>
 
         <select id="select-palette" class="bg-slate-900/80 text-slate-100 border border-white/15 rounded-lg px-2 py-1 text-[11px] font-medium outline-none">
@@ -318,6 +323,7 @@
       let agcGain = parseInt(sliderGain.value, 10) / 100;
       let agcPeakEnv = 0.65;
       let roomNoiseFloor = 0.002;
+      const ecgHistory = new Float32Array(220);
 
       // Recording state
       let mediaRecorder = null;
@@ -521,7 +527,7 @@
           const src = audioCtx.createMediaStreamSource(micStream);
           analyser = audioCtx.createAnalyser();
           analyser.fftSize = 2048;
-          analyser.smoothingTimeConstant = 0.55;
+          analyser.smoothingTimeConstant = 0.72;
           freqData = new Uint8Array(analyser.frequencyBinCount);
           timeData = new Uint8Array(analyser.frequencyBinCount);
           src.connect(analyser);
@@ -733,17 +739,17 @@
               target = shifted / 140;
             }
 
-            // Active bounce ripple across ALL modes
+            // Subtle musical bounce ripple (tuned for studio smoothness)
             const ripple = 0.55 + 0.45 * Math.sin(now * 0.008 + i * 0.42);
-            const bounce = Math.min(1, (avgEnergy / 65) * ripple * 0.34);
+            const bounce = Math.min(1, (avgEnergy / 65) * ripple * 0.12);
             const activeGain = useAutoGain ? agcGain : gainMul;
-            target = Math.min(1, (target * 0.80 + bounce) * activeGain);
+            target = Math.min(1, (target * 0.90 + bounce) * activeGain);
             if (target > frameMax) frameMax = target;
           }
 
-          // Fast Attack / Smooth Exponential Release
+          // Fast Attack / Smooth Exponential Release (studio meter response)
           if (target > levels[i]) {
-            levels[i] += (target - levels[i]) * 0.72;
+            levels[i] += (target - levels[i]) * 0.45;
           } else {
             levels[i] = Math.max(target, levels[i] * decay);
           }
@@ -809,6 +815,13 @@
         if (beatEdgeGlow) {
           beatEdgeGlow.style.opacity = (beatPulse * 0.72).toFixed(3);
         }
+
+        // Feed scrolling ECG buffer
+        ecgHistory.copyWithin(0, 1);
+        const ecgSpike = beatPulse > 0.45
+          ? (beatPulse * 0.95) * (Math.sin(now * 0.09) > 0 ? 1 : -0.65)
+          : (bassAvg * 0.25 + (avgEnergy / 255) * 0.15) * Math.sin(now * 0.02);
+        ecgHistory[ecgHistory.length - 1] = Math.max(-1, Math.min(1, ecgSpike));
       }
 
       function draw(now) {
@@ -1039,6 +1052,125 @@
               ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
               ctx.fillRect(x + 1, baseY - Math.round(peaks[i] * totalSegs) * (segH + segGap) - 2, Math.max(2, barW - 2), 2);
             }
+          }
+        } else if (mode === 'ecg') {
+          const cy = padTopAnim + usableH / 2;
+          const col = getPaletteColor(Math.floor(numCols * 0.5), numCols, 1);
+          // Subtle medical grid
+          ctx.save();
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+          ctx.lineWidth = 1;
+          for (let gx = 0; gx < w; gx += 40) {
+            ctx.beginPath(); ctx.moveTo(gx, padTopAnim); ctx.lineTo(gx, baseY); ctx.stroke();
+          }
+          for (let gy = padTopAnim; gy < baseY; gy += 40) {
+            ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
+          }
+          ctx.restore();
+          // ECG trace
+          ctx.strokeStyle = col;
+          ctx.shadowColor = col;
+          ctx.lineWidth = 2.8;
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          for (let i = 0; i < ecgHistory.length; i++) {
+            const x = (i / (ecgHistory.length - 1)) * w;
+            const y = cy - ecgHistory[i] * (usableH * 0.4);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+          // Leading glowing dot
+          const ly = cy - ecgHistory[ecgHistory.length - 1] * (usableH * 0.4);
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(w - 2, ly, 4 + beatPulse * 3, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (mode === 'ribbons') {
+          const ribbons = 6;
+          const cy = padTopAnim + usableH / 2;
+          for (let r = 0; r < ribbons; r++) {
+            const col = getPaletteColor(Math.floor((r / ribbons) * numCols), numCols, 0.85);
+            ctx.strokeStyle = col;
+            ctx.shadowColor = col;
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            for (let i = 0; i < numCols; i++) {
+              const x = (i / (numCols - 1)) * w;
+              const phase = now * (0.002 + r * 0.0005) + i * 0.28 + r * 1.1;
+              const y = cy + Math.sin(phase) * (levels[i] * usableH * 0.38) + (r - ribbons / 2) * 14;
+              if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+          }
+        } else if (mode === 'seismo') {
+          const bands = 8;
+          const bandH = usableH / bands;
+          for (let b = 0; b < bands; b++) {
+            const yMid = padTopAnim + bandH * (b + 0.5);
+            const col = getPaletteColor(Math.floor((b / bands) * numCols), numCols, 0.9);
+            ctx.strokeStyle = col;
+            ctx.shadowColor = col;
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            for (let i = 0; i < numCols; i++) {
+              const x = (i / (numCols - 1)) * w;
+              const lv = levels[(i + b * 3) % numCols];
+              const jitter = Math.sin(now * 0.025 + i * 1.7 + b) * lv * (bandH * 0.72);
+              if (i === 0) ctx.moveTo(x, yMid + jitter); else ctx.lineTo(x, yMid + jitter);
+            }
+            ctx.stroke();
+          }
+        } else if (mode === 'radar') {
+          const cx = w / 2, cy = padTopAnim + usableH / 2;
+          const maxR = Math.min(w, usableH) * 0.42;
+          ctx.save();
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+          ctx.lineWidth = 1;
+          for (let k = 1; k <= 4; k++) {
+            ctx.beginPath(); ctx.arc(cx, cy, (maxR * k) / 4, 0, Math.PI * 2); ctx.stroke();
+          }
+          ctx.restore();
+          const sweep = (now * 0.0022) % (Math.PI * 2);
+          ctx.strokeStyle = getPaletteColor(0, numCols, 0.9);
+          ctx.shadowColor = ctx.strokeStyle;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx + Math.cos(sweep) * maxR, cy + Math.sin(sweep) * maxR);
+          ctx.stroke();
+          // Frequency contour polygon
+          ctx.beginPath();
+          for (let i = 0; i <= numCols; i++) {
+            const idx = i % numCols;
+            const ang = (idx / numCols) * Math.PI * 2;
+            const r = maxR * 0.25 + levels[idx] * maxR * 0.72;
+            const px = cx + Math.cos(ang) * r;
+            const py = cy + Math.sin(ang) * r;
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.strokeStyle = getPaletteColor(Math.floor(numCols * 0.6), numCols, 0.95);
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        } else if (mode === 'horizon') {
+          const horizonY = padTopAnim + usableH * 0.45;
+          const lines = 12;
+          for (let l = 0; l < lines; l++) {
+            const p = l / (lines - 1);
+            const yBase = horizonY + Math.pow(p, 1.8) * (baseY - horizonY);
+            const col = getPaletteColor(Math.floor(p * numCols), numCols, 0.55 + p * 0.45);
+            ctx.strokeStyle = col;
+            ctx.shadowColor = col;
+            ctx.lineWidth = 1.4 + p * 1.4;
+            ctx.beginPath();
+            for (let i = 0; i < numCols; i++) {
+              const x = (i / (numCols - 1)) * w;
+              const lift = levels[i] * (30 + p * 95);
+              if (i === 0) ctx.moveTo(x, yBase - lift); else ctx.lineTo(x, yBase - lift);
+            }
+            ctx.stroke();
           }
         } else {
           // Default LED / Petru / Grid / Dots / Blocks
