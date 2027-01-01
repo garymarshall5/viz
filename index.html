@@ -1,14 +1,12 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#05050a" />
   <title>Gary’s Spectrum Visualizer</title>
-  <link id="pwa-manifest" rel="manifest" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     :root {
@@ -24,80 +22,117 @@
       background: #05050a;
       color: #f8fafc;
       font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      user-select: none;
-      -webkit-user-select: none;
       touch-action: manipulation;
-    }
-    canvas#viz {
-      display: block;
-      width: 100%;
-      height: 100%;
-      position: fixed;
-      inset: 0;
-      z-index: 1;
+      -webkit-user-select: none;
+      user-select: none;
     }
     .glass {
-      background: rgba(10, 14, 26, 0.58);
+      background: rgba(12, 16, 28, 0.58);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
     }
-    .hud-hidden {
-      opacity: 0 !important;
-      transform: translate(-50%, 24px) !important;
-      pointer-events: none !important;
+    .glass-card {
+      background: linear-gradient(145deg, rgba(16, 185, 129, 0.14), rgba(15, 23, 42, 0.62) 48%, rgba(99, 102, 241, 0.16));
+      backdrop-filter: blur(26px);
+      -webkit-backdrop-filter: blur(26px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    }
+    .orb {
+      position: fixed;
+      border-radius: 9999px;
+      filter: blur(70px);
+      opacity: 0.42;
+      pointer-events: none;
+      animation: floatOrb 12s ease-in-out infinite alternate;
+    }
+    @keyframes floatOrb {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(24px, -28px) scale(1.12); }
     }
     .hud-top-hidden {
       opacity: 0 !important;
-      transform: translateY(-20px) !important;
+      transform: translateY(-24px) !important;
       pointer-events: none !important;
+    }
+    .hud-hidden {
+      opacity: 0 !important;
+      transform: translateY(28px) !important;
+      pointer-events: none !important;
+    }
+    /* Retro CRT Scanlines */
+    #crt-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 15;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+      background:
+        repeating-linear-gradient(
+          to bottom,
+          rgba(0, 0, 0, 0) 0px,
+          rgba(0, 0, 0, 0) 2px,
+          rgba(0, 0, 0, 0.32) 3px,
+          rgba(0, 0, 0, 0.32) 4px
+        ),
+        radial-gradient(circle at center, transparent 58%, rgba(0, 0, 0, 0.55) 100%);
+    }
+    #crt-overlay.crt-on {
+      opacity: 1;
+    }
+    #beat-edge-glow {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 14;
+      opacity: 0;
+      box-shadow: inset 0 0 65px rgba(20, 184, 166, 0.65), inset 0 0 120px rgba(99, 102, 241, 0.45);
+      transition: opacity 0.08s linear;
     }
     input[type="range"] {
       accent-color: #2dd4bf;
     }
-    @keyframes floatSlow {
-      0%, 100% { transform: translate(0, 0) scale(1); }
-      50% { transform: translate(18px, -22px) scale(1.08); }
-    }
-    .orb {
-      animation: floatSlow 9s ease-in-out infinite;
-    }
-    .orb-2 {
-      animation: floatSlow 12s ease-in-out infinite reverse;
-    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
 </head>
 <body>
   <!-- Full-screen Canvas -->
-  <canvas id="viz"></canvas>
+  <canvas id="canvas" class="fixed inset-0 w-full h-full block z-0"></canvas>
 
-  <!-- Beat-Synced Edge Glow -->
-  <div id="beat-edge-glow" class="pointer-events-none fixed inset-0 z-10 transition-opacity duration-75" style="box-shadow: inset 0 0 90px rgba(45, 212, 191, 0.45), inset 0 0 180px rgba(99, 102, 241, 0.35); opacity: 0;"></div>
+  <!-- Beat-Synced OLED Edge Glow -->
+  <div id="beat-edge-glow"></div>
 
-  <!-- Hidden video for Cast/AirPlay canvas stream -->
-  <video id="cast-video" playsinline muted class="hidden"></video>
-  <audio id="audio-el" crossorigin="anonymous" class="hidden"></audio>
+  <!-- Retro CRT Scanline Overlay -->
+  <div id="crt-overlay"></div>
+
+  <!-- Ambient Glass Orbs (visible on splash) -->
+  <div id="splash-orbs" class="fixed inset-0 overflow-hidden pointer-events-none z-20">
+    <div class="orb w-72 h-72 bg-emerald-400 top-[-40px] left-[-60px]"></div>
+    <div class="orb w-80 h-80 bg-indigo-500 bottom-[-60px] right-[-50px]" style="animation-delay: -4s;"></div>
+    <div class="orb w-56 h-56 bg-teal-300 top-[35%] right-[12%]" style="animation-delay: -8s;"></div>
+  </div>
 
   <!-- Frosted Glass Start Overlay -->
-  <div id="start-overlay" class="fixed inset-0 z-40 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-[#031317]/65 via-[#061822]/55 to-[#130d2b]/65 backdrop-blur-md transition-opacity duration-300 overflow-hidden">
-    <div class="orb pointer-events-none absolute -top-24 -left-24 w-72 h-72 rounded-full bg-teal-400/25 blur-3xl"></div>
-    <div class="orb-2 pointer-events-none absolute -bottom-24 -right-20 w-80 h-80 rounded-full bg-indigo-500/25 blur-3xl"></div>
-
-    <div class="relative z-10 w-full max-w-sm rounded-3xl p-7 sm:p-8 border border-white/20 bg-white/10 backdrop-blur-2xl shadow-2xl">
-      <div class="mx-auto mb-4 w-14 h-14 rounded-2xl bg-gradient-to-br from-teal-400 to-indigo-500 flex items-center justify-center shadow-lg shadow-teal-500/30">
-        <svg class="w-8 h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 12v3m4-7v11m4-14v17m4-13v9m4-5v3" />
-        </svg>
+  <div id="start-overlay" class="fixed inset-0 z-30 flex items-center justify-center p-6">
+    <div class="glass-card rounded-3xl p-8 max-w-sm w-full text-center relative overflow-hidden">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-semibold tracking-widest uppercase text-teal-200 mb-5">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        Audio Reactive
       </div>
-      <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-emerald-300 via-teal-200 to-indigo-300 bg-clip-text text-transparent">
+      <h1 class="text-3xl font-extrabold tracking-tight bg-gradient-to-r from-emerald-200 via-teal-100 to-indigo-200 bg-clip-text text-transparent">
         Gary’s Spectrum Visualizer
       </h1>
-      <p class="mt-2 text-xs sm:text-sm text-slate-200/80">
-        Real-time frosted glass audio spectrum. Tap below to activate your microphone.
+      <p class="text-slate-300/90 text-sm mt-3 leading-relaxed">
+        Full-screen live audio art with 22 modes, 15 colourways, shockwaves &amp; sound-synced recording.
       </p>
-
-      <button id="btn-start-mic" class="mt-7 w-full py-3.5 px-6 rounded-2xl font-bold text-sm sm:text-base text-slate-950 bg-gradient-to-r from-emerald-300 via-teal-300 to-indigo-300 hover:brightness-110 active:scale-95 transition shadow-xl shadow-teal-500/25">
+      <button id="btn-mic-start" class="mt-7 w-full py-3.5 px-6 rounded-2xl font-bold text-sm tracking-wide text-slate-950 bg-gradient-to-r from-emerald-300 via-teal-300 to-indigo-300 hover:brightness-110 active:scale-[0.98] transition shadow-lg shadow-teal-500/25 flex items-center justify-center gap-2.5">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z"/>
+        </svg>
         Live Microphone
       </button>
     </div>
@@ -108,162 +143,202 @@
     <span id="beat-dot" class="w-2.5 h-2.5 rounded-full bg-sky-400 transition-transform duration-75"></span>
     <span class="font-semibold tracking-wide text-slate-100">Gary Viz</span>
     <span id="status-text" class="text-slate-400 text-[11px]">Idle</span>
+    <span id="bpm-text" class="hidden text-teal-300 font-mono text-[10px] pl-1 border-l border-white/15">-- BPM</span>
   </div>
 
-  <!-- Top Right Action Bar -->
+  <!-- Top Right Action Buttons -->
   <div id="hud-top" class="fixed z-20 right-3 flex items-center gap-1.5 transition-all duration-300" style="top:calc(var(--sat) + 12px);">
-    <button id="btn-snap" class="glass rounded-full px-3 py-1.5 text-xs font-semibold hover:bg-white/15 active:scale-95 transition">Snap</button>
-    <button id="btn-rec" class="glass rounded-full px-3 py-1.5 text-xs font-semibold hover:bg-white/15 active:scale-95 transition">Rec</button>
-    <button id="btn-cast" class="glass rounded-full px-3 py-1.5 text-xs font-semibold hover:bg-white/15 active:scale-95 transition">Cast</button>
-    <button id="btn-reset" class="glass rounded-full px-3 py-1.5 text-xs font-semibold hover:bg-white/15 active:scale-95 transition">Reset</button>
+    <button id="btn-snap" class="glass rounded-full px-3 py-1.5 text-xs font-semibold text-slate-100 hover:bg-white/15 active:scale-95 transition">Snap</button>
+    <button id="btn-rec" class="glass rounded-full px-3 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/25 active:scale-95 transition">Rec</button>
+    <button id="btn-hide" class="glass rounded-full px-2.5 py-1.5 text-xs font-semibold text-slate-300 hover:bg-white/15 active:scale-95 transition" title="Hide HUD">Hide</button>
   </div>
 
   <!-- Toast Notification -->
-  <div id="toast" class="pointer-events-none fixed z-50 left-1/2 -translate-x-1/2 glass rounded-full px-4 py-1.5 text-xs font-semibold text-teal-200 opacity-0 transition-opacity duration-200" style="top:calc(var(--sat) + 56px);"></div>
+  <div id="toast" class="fixed z-40 left-1/2 -translate-x-1/2 glass rounded-full px-4 py-1.5 text-xs font-semibold text-teal-100 opacity-0 pointer-events-none transition-opacity duration-200" style="top:calc(var(--sat) + 56px);"></div>
 
   <!-- Bottom Control Dock -->
-  <div id="hud-bottom" class="fixed z-20 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-5xl glass rounded-2xl p-2.5 sm:p-3 transition-all duration-300" style="bottom:calc(var(--sab) + 12px);">
-    <!-- One-Tap Vibe Presets -->
-    <div class="flex items-center justify-center gap-1.5 pb-2 mb-2 border-b border-white/10 overflow-x-auto">
-      <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mr-1 shrink-0">Vibes</span>
-      <button data-vibe="late-night" class="vibe-btn shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/10 hover:bg-indigo-500/30 text-indigo-100 border border-white/10 transition">Late Night</button>
-      <button data-vibe="club-laser" class="vibe-btn shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/10 hover:bg-rose-500/30 text-rose-100 border border-white/10 transition">Club Laser</button>
-      <button data-vibe="retro-80s" class="vibe-btn shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/10 hover:bg-fuchsia-500/30 text-fuchsia-100 border border-white/10 transition">Retro 80s</button>
-      <button data-vibe="minimal" class="vibe-btn shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/10 hover:bg-white/20 text-slate-100 border border-white/10 transition">Minimal</button>
-      <button data-vibe="festival" class="vibe-btn shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/10 hover:bg-emerald-500/30 text-emerald-100 border border-white/10 transition">Festival</button>
+  <div id="hud-bottom" class="fixed z-20 left-2 right-2 glass rounded-2xl p-2.5 flex flex-col gap-2 transition-all duration-300" style="bottom:calc(var(--sab) + 10px);">
+    <!-- Vibe Presets Row -->
+    <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+      <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold pr-1 shrink-0">Vibe</span>
+      <button data-vibe="latenight" class="vibe-btn shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/10 hover:bg-white/20 text-slate-100 transition">Late Night</button>
+      <button data-vibe="club" class="vibe-btn shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/10 hover:bg-white/20 text-slate-100 transition">Club Laser</button>
+      <button data-vibe="retro" class="vibe-btn shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/10 hover:bg-white/20 text-slate-100 transition">Retro 80s</button>
+      <button data-vibe="minimal" class="vibe-btn shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/10 hover:bg-white/20 text-slate-100 transition">Minimal</button>
+      <button data-vibe="festival" class="vibe-btn shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/10 hover:bg-white/20 text-slate-100 transition">Festival</button>
     </div>
 
-    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-      <!-- Mode & Palette -->
+    <!-- Sliders Row (always visible on all screen sizes) -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-1.5 text-[11px]">
+      <label class="flex items-center gap-1.5">
+        <span class="text-slate-300 w-8 shrink-0">Cols</span>
+        <input id="slider-cols" type="range" min="12" max="96" value="44" class="w-full h-1.5" />
+      </label>
+      <label class="flex items-center gap-1.5">
+        <span class="text-slate-300 w-8 shrink-0">Gain</span>
+        <input id="slider-gain" type="range" min="50" max="300" value="150" class="w-full h-1.5" />
+      </label>
+      <label class="flex items-center gap-1.5">
+        <span class="text-slate-300 w-8 shrink-0">Fade</span>
+        <input id="slider-fade" type="range" min="60" max="96" value="84" class="w-full h-1.5" />
+      </label>
+      <label class="flex items-center gap-1.5">
+        <span class="text-slate-300 w-8 shrink-0">Gate</span>
+        <input id="slider-gate" type="range" min="0" max="20" value="2" class="w-full h-1.5" />
+      </label>
+    </div>
+
+    <!-- Selectors & Toggles Row -->
+    <div class="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
       <div class="flex items-center gap-1.5 flex-wrap">
-        <select id="select-mode" class="bg-slate-900/80 border border-white/15 rounded-lg px-2 py-1 text-slate-100 outline-none">
-          <option value="led-bars">LED Matrix Bars</option>
+        <select id="select-mode" class="bg-slate-900/80 text-slate-100 border border-white/15 rounded-lg px-2 py-1 text-[11px] font-medium outline-none">
           <option value="petru">Petru Mode</option>
-          <option value="pill-bars">Rounded Pill Bars</option>
-          <option value="reflect-bars">Reflection Bars</option>
-          <option value="dual-bars">Dual Opposite Bars</option>
-          <option value="capsule-stack">Stepped Capsule Bars</option>
-          <option value="arc-bars">Arc Horizon Bars</option>
-          <option value="eq-80s">Retro 80s EQ</option>
-          <option value="laser">Laser Beams</option>
+          <option value="led">LED Segments</option>
+          <option value="bars">Solid Bars</option>
+          <option value="mirror-bars">Mirror Bars</option>
+          <option value="peaks">Peak Caps</option>
+          <option value="radial">Radial Sunburst</option>
+          <option value="helix">Double Helix</option>
+          <option value="mirror-wave">Symmetric Mirror Wave</option>
+          <option value="rings">Concentric Rings</option>
+          <option value="waveform">Neon Waveform</option>
+          <option value="starfield">Starfield Pulse</option>
+          <option value="diamonds">Diamond Lattice</option>
+          <option value="orbs">Floating Orbs</option>
+          <option value="mountain">Horizon Mountain</option>
+          <option value="matrix">Matrix Rain</option>
+          <option value="spiral">Spiral Galaxy</option>
+          <option value="grid">Frequency Grid</option>
+          <option value="dots">Glow Dots</option>
+          <option value="pills">Rounded Pills</option>
+          <option value="lines">Vertical Lasers</option>
+          <option value="blocks">Horizon Blocks</option>
+          <option value="hifi">80s HiFi Stack</option>
         </select>
 
-        <select id="select-palette" class="bg-slate-900/80 border border-white/15 rounded-lg px-2 py-1 text-slate-100 outline-none">
-          <option value="cyber">Cyber Neon</option>
-          <option value="synthwave">Synthwave</option>
-          <option value="ocean">Ocean Glow</option>
-          <option value="rainbow">Rainbow</option>
+        <select id="select-palette" class="bg-slate-900/80 text-slate-100 border border-white/15 rounded-lg px-2 py-1 text-[11px] font-medium outline-none">
+          <option value="neon">Neon Cyan/Pink</option>
+          <option value="emerald">Emerald Indigo</option>
+          <option value="sunset">Sunset Fire</option>
+          <option value="aurora">Aurora Borealis</option>
+          <option value="gold">Liquid Gold</option>
+          <option value="matrix">Matrix Green</option>
+          <option value="pastel">Pastel Dream</option>
+          <option value="lava">Lava Flow</option>
+          <option value="ice">Arctic Ice</option>
+          <option value="vapor">Vaporwave</option>
+          <option value="crimson">Crimson Pulse</option>
+          <option value="amethyst">Amethyst Glow</option>
+          <option value="rainbow">Full Rainbow</option>
+          <option value="ocean">Deep Ocean</option>
           <option value="mono">Minimal White</option>
         </select>
       </div>
 
-      <!-- Sliders -->
-      <div class="flex items-center gap-2.5 flex-wrap">
-        <label class="flex items-center gap-1 text-slate-300">
-          Cols
-          <input id="range-cols" type="range" min="16" max="80" step="2" value="52" class="w-14" />
-        </label>
-        <label class="flex items-center gap-1 text-slate-300">
-          Gain
-          <input id="range-gain" type="range" min="0.4" max="2.4" step="0.05" value="1.0" class="w-14" />
-        </label>
-        <label class="flex items-center gap-1 text-slate-300">
-          Fade
-          <input id="range-fade" type="range" min="0.04" max="0.28" step="0.01" value="0.12" class="w-14" />
-        </label>
-        <label class="flex items-center gap-1 text-slate-300" title="Live Mic Noise Gate">
-          Gate
-          <input id="range-gate" type="range" min="0.001" max="0.025" step="0.001" value="0.006" class="w-14" />
-        </label>
-      </div>
-
       <!-- Toggles -->
-      <div class="flex items-center gap-1.5">
+      <div class="flex items-center gap-1.5 flex-wrap">
         <button id="toggle-auto" class="px-2.5 py-1 rounded-lg font-semibold border border-white/15 bg-teal-500/30 text-teal-100 transition">Dyn</button>
         <button id="toggle-glow" class="px-2.5 py-1 rounded-lg font-semibold border border-white/15 bg-teal-500/30 text-teal-100 transition">Glow</button>
         <button id="toggle-club" class="px-2.5 py-1 rounded-lg font-semibold border border-white/15 bg-white/10 text-slate-300 transition">Club</button>
+        <button id="toggle-crt" class="px-2.5 py-1 rounded-lg font-semibold border border-white/15 bg-white/10 text-slate-300 transition" title="Retro CRT Scanlines">CRT</button>
+        <button id="toggle-mirror" class="px-2.5 py-1 rounded-lg font-semibold border border-white/15 bg-white/10 text-slate-300 transition" title="Mirror Symmetry">Mir</button>
+        <button id="toggle-dj" class="px-2.5 py-1 rounded-lg font-semibold border border-white/15 bg-white/10 text-slate-300 transition" title="Auto-DJ Cycle Modes & Palettes">DJ</button>
       </div>
     </div>
   </div>
 
   <script>
-    (function () {
-      const STORAGE_KEY = 'petru_dynamic_viz_v2';
-
-      const canvas = document.getElementById('viz');
+    (() => {
+      const canvas = document.getElementById('canvas');
       const ctx = canvas.getContext('2d');
+
       const startOverlay = document.getElementById('start-overlay');
-      const btnStartMic = document.getElementById('btn-start-mic');
+      const splashOrbs = document.getElementById('splash-orbs');
+      const btnMicStart = document.getElementById('btn-mic-start');
       const btnSnap = document.getElementById('btn-snap');
       const btnRec = document.getElementById('btn-rec');
-      const btnCast = document.getElementById('btn-cast');
-      const btnReset = document.getElementById('btn-reset');
-      const hudBottom = document.getElementById('hud-bottom');
+      const btnHide = document.getElementById('btn-hide');
       const hudTop = document.getElementById('hud-top');
       const hudLeft = document.getElementById('hud-left');
+      const hudBottom = document.getElementById('hud-bottom');
       const beatDot = document.getElementById('beat-dot');
       const beatEdgeGlow = document.getElementById('beat-edge-glow');
+      const crtOverlay = document.getElementById('crt-overlay');
       const statusText = document.getElementById('status-text');
+      const bpmText = document.getElementById('bpm-text');
       const toastEl = document.getElementById('toast');
-      const castVideo = document.getElementById('cast-video');
 
+      const sliderCols = document.getElementById('slider-cols');
+      const sliderGain = document.getElementById('slider-gain');
+      const sliderFade = document.getElementById('slider-fade');
+      const sliderGate = document.getElementById('slider-gate');
       const selectMode = document.getElementById('select-mode');
       const selectPalette = document.getElementById('select-palette');
-      const rangeCols = document.getElementById('range-cols');
-      const rangeGain = document.getElementById('range-gain');
-      const rangeFade = document.getElementById('range-fade');
-      const rangeGate = document.getElementById('range-gate');
 
       const toggleAuto = document.getElementById('toggle-auto');
       const toggleGlow = document.getElementById('toggle-glow');
       const toggleClub = document.getElementById('toggle-club');
-
-      // Inline PWA Manifest
-      try {
-        const manifest = {
-          name: "Gary's Spectrum Visualizer",
-          short_name: "Gary Viz",
-          display: "standalone",
-          background_color: "#05050a",
-          theme_color: "#05050a",
-          start_url: "."
-        };
-        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
-        const link = document.getElementById('pwa-manifest');
-        if (link) link.href = URL.createObjectURL(blob);
-      } catch (_) {}
+      const toggleCrt = document.getElementById('toggle-crt');
+      const toggleMirror = document.getElementById('toggle-mirror');
+      const toggleDj = document.getElementById('toggle-dj');
 
       let audioCtx = null;
       let analyser = null;
       let micStream = null;
-      let freqData = null;
-      let timeData = null;
+      let freqData = new Uint8Array(1024);
+      let timeData = new Uint8Array(1024);
       let currentSourceType = 'idle';
 
-      let numCols = 52;
+      let numCols = parseInt(sliderCols.value, 10) || 44;
+      let levels = new Float32Array(numCols);
+      let peaks = new Float32Array(numCols);
+      let peakHoldUntil = new Float32Array(numCols);
+      let peakVel = new Float32Array(numCols);
+      let colCeilings = new Float32Array(numCols).fill(48);
+      let matrixDrops = new Float32Array(numCols).fill(0);
+      let stars = Array.from({ length: 120 }, () => ({
+        x: (Math.random() - 0.5) * 2,
+        y: (Math.random() - 0.5) * 2,
+        z: Math.random()
+      }));
+
       let useAutoGain = true;
       let glowEnabled = true;
       let clubMode = false;
+      let crtMode = false;
+      let mirrorMode = false;
+      let autoDjMode = false;
+      let djTimer = null;
       let hudHidden = false;
-
-      let levels = new Float32Array(80);
-      let peaks = new Float32Array(80);
-      let colCeilings = new Float32Array(80).fill(70);
-      let beatPulse = 0;
+      let padTopAnim = 58;
+      let padBotAnim = 132;
       let prevBass = 0;
-      let tAnim = 0;
+      let beatPulse = 0;
+      let idleTimer = null;
+      let agcGain = parseInt(sliderGain.value, 10) / 100;
+      let agcPeakEnv = 0.65;
+      let roomNoiseFloor = 0.002;
 
+      // Recording state
       let mediaRecorder = null;
       let recordedChunks = [];
       let isRecording = false;
-      let idleTimer = null;
-      let toastTimer = null;
 
-      function showToast(msg) {
-        toastEl.textContent = msg;
-        toastEl.style.opacity = '1';
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => { toastEl.style.opacity = '0'; }, 2400);
+      // WOW FX state: BPM, Particles, Shockwaves
+      let beatTimes = [];
+      let currentBpm = 0;
+      let lastBeatTime = 0;
+      const shockwaves = [];
+      const particles = [];
+      for (let i = 0; i < 42; i++) {
+        particles.push({
+          x: Math.random(),
+          y: Math.random(),
+          r: 1 + Math.random() * 2.2,
+          vy: 0.0008 + Math.random() * 0.0022,
+          vx: (Math.random() - 0.5) * 0.0006,
+          alpha: 0.15 + Math.random() * 0.4
+        });
       }
 
       function resize() {
@@ -273,85 +348,109 @@
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
       window.addEventListener('resize', resize);
+      resize();
 
-      const PALETTES = {
-        cyber: ['#22d3ee', '#38bdf8', '#818cf8', '#e879f9', '#fb7185'],
-        synthwave: ['#f472b6', '#c084fc', '#818cf8', '#38bdf8', '#fde047'],
-        ocean: ['#06b6d4', '#2dd4bf', '#34d399', '#60a5fa', '#818cf8'],
-        rainbow: ['#ef4444', '#f59e0b', '#10b981', '#06b6d4', '#8b5cf6'],
-        mono: ['#94a3b8', '#cbd5e1', '#e2e8f0', '#f8fafc', '#ffffff']
-      };
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.style.opacity = '1';
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => { toastEl.style.opacity = '0'; }, 1800);
+      }
 
-      function getPaletteColor(idx, total, alpha = 1) {
-        const stops = PALETTES[selectPalette.value] || PALETTES.cyber;
-        const pos = (idx / Math.max(1, total - 1)) * (stops.length - 1);
-        const i = Math.floor(pos);
-        const hex = stops[Math.min(i, stops.length - 1)];
-        const r = parseInt(hex.slice(1, 3), 16);
-        const g = parseInt(hex.slice(3, 5), 16);
-        const b = parseInt(hex.slice(5, 7), 16);
-        return `rgba(${r},${g},${b},${alpha})`;
+      function setBtn(btn, on) {
+        if (!btn) return;
+        btn.className = on
+          ? 'px-2.5 py-1 rounded-lg font-semibold border border-teal-300/40 bg-teal-500/30 text-teal-100 transition'
+          : 'px-2.5 py-1 rounded-lg font-semibold border border-white/15 bg-white/10 text-slate-300 transition';
       }
 
       function syncToggleUI() {
-        const setBtn = (el, on) => {
-          el.className = on
-            ? 'px-2.5 py-1 rounded-lg font-semibold border border-white/15 bg-teal-500/35 text-teal-100 transition'
-            : 'px-2.5 py-1 rounded-lg font-semibold border border-white/15 bg-white/10 text-slate-300 transition';
-        };
         setBtn(toggleAuto, useAutoGain);
         setBtn(toggleGlow, glowEnabled);
         setBtn(toggleClub, clubMode);
+        setBtn(toggleCrt, crtMode);
+        setBtn(toggleMirror, mirrorMode);
+        setBtn(toggleDj, autoDjMode);
+        if (crtOverlay) crtOverlay.classList.toggle('crt-on', crtMode);
       }
 
-      function savePresets() {
+      const STORAGE_KEY = 'gary_viz_settings_v1';
+
+      function saveSettings() {
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          const data = {
             mode: selectMode.value,
             palette: selectPalette.value,
-            cols: rangeCols.value,
-            gain: rangeGain.value,
-            fade: rangeFade.value,
-            gate: rangeGate.value,
+            cols: sliderCols.value,
+            gain: sliderGain.value,
+            fade: sliderFade.value,
+            gate: sliderGate.value,
             useAutoGain,
             glowEnabled,
-            clubMode
-          }));
+            clubMode,
+            crtMode,
+            mirrorMode
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
         } catch (_) {}
       }
 
-      function loadPresets() {
+      function loadSettings() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
           if (!raw) return;
-          const p = JSON.parse(raw);
-          if (p.mode) selectMode.value = p.mode;
-          if (p.palette) selectPalette.value = p.palette;
-          if (p.cols) { rangeCols.value = p.cols; numCols = parseInt(p.cols, 10) || 52; }
-          if (p.gain) rangeGain.value = p.gain;
-          if (p.fade) rangeFade.value = p.fade;
-          if (p.gate) rangeGate.value = p.gate;
-          if (typeof p.useAutoGain === 'boolean') useAutoGain = p.useAutoGain;
-          if (typeof p.glowEnabled === 'boolean') glowEnabled = p.glowEnabled;
-          if (typeof p.clubMode === 'boolean') clubMode = p.clubMode;
+          const s = JSON.parse(raw);
+          if (s.mode && Array.from(selectMode.options).some(o => o.value === s.mode)) selectMode.value = s.mode;
+          if (s.palette && Array.from(selectPalette.options).some(o => o.value === s.palette)) selectPalette.value = s.palette;
+          if (s.cols) sliderCols.value = s.cols;
+          if (s.gain) sliderGain.value = s.gain;
+          if (s.fade) sliderFade.value = s.fade;
+          if (s.gate !== undefined) sliderGate.value = s.gate;
+          if (typeof s.useAutoGain === 'boolean') useAutoGain = s.useAutoGain;
+          if (typeof s.glowEnabled === 'boolean') glowEnabled = s.glowEnabled;
+          if (typeof s.clubMode === 'boolean') clubMode = s.clubMode;
+          if (typeof s.crtMode === 'boolean') crtMode = s.crtMode;
+          if (typeof s.mirrorMode === 'boolean') mirrorMode = s.mirrorMode;
         } catch (_) {}
-        syncToggleUI();
       }
 
-      function resetToDefaults() {
-        selectMode.value = 'led-bars';
-        selectPalette.value = 'cyber';
-        rangeCols.value = '52';
-        numCols = 52;
-        rangeGain.value = '1.0';
-        rangeFade.value = '0.12';
-        rangeGate.value = '0.006';
-        useAutoGain = true;
-        glowEnabled = true;
-        clubMode = false;
-        syncToggleUI();
-        savePresets();
-        showToast('Reset to defaults');
+      loadSettings();
+      syncToggleUI();
+
+      function ensureColArrays() {
+        const nextCols = parseInt(sliderCols.value, 10) || 44;
+        if (nextCols !== numCols || levels.length !== nextCols) {
+          numCols = nextCols;
+          levels = new Float32Array(numCols);
+          peaks = new Float32Array(numCols);
+          peakHoldUntil = new Float32Array(numCols);
+          peakVel = new Float32Array(numCols);
+          colCeilings = new Float32Array(numCols).fill(48);
+          matrixDrops = new Float32Array(numCols).fill(0);
+        }
+      }
+      ensureColArrays();
+
+      function getPaletteColor(i, total, alpha = 1) {
+        const p = selectPalette.value;
+        const t = total > 1 ? i / (total - 1) : 0;
+        let h = 180, s = 90, l = 60;
+        if (p === 'neon') { h = 185 + t * 145; s = 95; l = 60; }
+        else if (p === 'emerald') { h = 150 + t * 90; s = 88; l = 58; }
+        else if (p === 'sunset') { h = 10 + t * 48; s = 95; l = 58; }
+        else if (p === 'aurora') { h = 135 + t * 155; s = 90; l = 62; }
+        else if (p === 'gold') { h = 38 + t * 18; s = 95; l = 56 + t * 12; }
+        else if (p === 'matrix') { h = 120 + t * 20; s = 95; l = 48 + t * 18; }
+        else if (p === 'pastel') { h = 280 + t * 140; s = 85; l = 76; }
+        else if (p === 'lava') { h = t * 45; s = 100; l = 48 + t * 14; }
+        else if (p === 'ice') { h = 188 + t * 28; s = 92; l = 65 + t * 18; }
+        else if (p === 'vapor') { h = 290 - t * 110; s = 95; l = 64; }
+        else if (p === 'crimson') { h = 345 + t * 25; s = 92; l = 52 + t * 12; }
+        else if (p === 'amethyst') { h = 255 + t * 50; s = 88; l = 64; }
+        else if (p === 'rainbow') { h = t * 360; s = 92; l = 58; }
+        else if (p === 'ocean') { h = 195 + t * 45; s = 88; l = 50 + t * 14; }
+        else if (p === 'mono') { return `rgba(248, 250, 252, ${alpha})`; }
+        return `hsla(${h % 360}, ${s}%, ${l}%, ${alpha})`;
       }
 
       function toggleHud(force) {
@@ -366,69 +465,212 @@
         if (hudHidden) toggleHud(false);
         clearTimeout(idleTimer);
         idleTimer = setTimeout(() => {
-          if (!isRecording && startOverlay.style.display === 'none') {
-            toggleHud(true);
-          }
+          if (!isRecording && startOverlay.style.display === 'none') toggleHud(true);
         }, 5000);
       }
       ['pointermove', 'pointerdown', 'keydown', 'touchstart'].forEach(evt => {
         window.addEventListener(evt, resetIdleTimer, { passive: true });
       });
 
-      async function startMic() {
+      btnHide.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleHud(true);
+      });
+
+      const VIBE_PRESETS = {
+        latenight: { mode: 'mirror-wave', palette: 'emerald', cols: 44, gain: 150, fade: 88, gate: 2, glow: true, club: false, crt: false },
+        club: { mode: 'lines', palette: 'neon', cols: 64, gain: 175, fade: 80, gate: 2, glow: true, club: true, crt: false },
+        retro: { mode: 'hifi', palette: 'gold', cols: 36, gain: 160, fade: 84, gate: 2, glow: true, club: false, crt: true },
+        minimal: { mode: 'bars', palette: 'mono', cols: 32, gain: 145, fade: 86, gate: 2, glow: false, club: false, crt: false },
+        festival: { mode: 'radial', palette: 'rainbow', cols: 72, gain: 185, fade: 82, gate: 2, glow: true, club: true, crt: false }
+      };
+
+      document.querySelectorAll('.vibe-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const v = VIBE_PRESETS[btn.dataset.vibe];
+          if (!v) return;
+          selectMode.value = v.mode;
+          selectPalette.value = v.palette;
+          sliderCols.value = v.cols;
+          sliderGain.value = v.gain;
+          sliderFade.value = v.fade;
+          sliderGate.value = v.gate;
+          glowEnabled = v.glow;
+          clubMode = v.club;
+          crtMode = v.crt;
+          ensureColArrays();
+          syncToggleUI();
+          saveSettings();
+          showToast(`Vibe: ${btn.textContent}`);
+        });
+      });
+
+      btnMicStart.addEventListener('click', async () => {
         try {
-          if (!audioCtx) {
-            const AC = window.AudioContext || window.webkitAudioContext;
-            audioCtx = new AC();
-          }
-          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            showToast('Microphone not supported in this browser');
-            return;
-          }
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === 'suspended') await audioCtx.resume();
+          // Raw unprocessed mic audio for punchy bass & full musical dynamics
           micStream = await navigator.mediaDevices.getUserMedia({
             audio: {
               echoCancellation: false,
               noiseSuppression: false,
               autoGainControl: false
-            }
+            },
+            video: false
           });
-          await audioCtx.resume();
-          const source = audioCtx.createMediaStreamSource(micStream);
+          const src = audioCtx.createMediaStreamSource(micStream);
           analyser = audioCtx.createAnalyser();
           analyser.fftSize = 2048;
-          analyser.smoothingTimeConstant = 0.65;
-          source.connect(analyser);
+          analyser.smoothingTimeConstant = 0.55;
           freqData = new Uint8Array(analyser.frequencyBinCount);
-          timeData = new Uint8Array(analyser.fftSize);
+          timeData = new Uint8Array(analyser.frequencyBinCount);
+          src.connect(analyser);
           currentSourceType = 'mic';
-          statusText.textContent = 'Live Mic';
           startOverlay.style.display = 'none';
+          if (splashOrbs) splashOrbs.style.display = 'none';
+          statusText.textContent = 'Live Mic';
+          bpmText.classList.remove('hidden');
           resetIdleTimer();
-          showToast('Live Microphone Active');
-        } catch (err) {
-          showToast('Mic permission denied or unavailable');
+          if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {});
+          showToast('Live Microphone active (Raw Hi-Fi)');
+        } catch (_) {
+          showToast('Microphone permission denied');
         }
-      }
+      });
 
-      btnStartMic.addEventListener('click', startMic);
+      sliderCols.addEventListener('input', () => { ensureColArrays(); saveSettings(); });
+      sliderGain.addEventListener('input', saveSettings);
+      sliderFade.addEventListener('input', saveSettings);
+      sliderGate.addEventListener('input', saveSettings);
+      selectMode.addEventListener('change', saveSettings);
+      selectPalette.addEventListener('change', saveSettings);
 
-      function updateSpectrum() {
-        tAnim += 0.025;
-        const fade = parseFloat(rangeFade.value) || 0.12;
-        const gain = parseFloat(rangeGain.value) || 1.0;
+      toggleAuto.addEventListener('click', () => { useAutoGain = !useAutoGain; syncToggleUI(); saveSettings(); showToast(useAutoGain ? 'Dynamic Gain On' : 'Fixed Gain Mode'); });
+      toggleGlow.addEventListener('click', () => { glowEnabled = !glowEnabled; syncToggleUI(); saveSettings(); });
+      toggleClub.addEventListener('click', () => { clubMode = !clubMode; syncToggleUI(); saveSettings(); showToast(clubMode ? 'Club Mode On' : 'Club Mode Off'); });
+      toggleCrt.addEventListener('click', () => { crtMode = !crtMode; syncToggleUI(); saveSettings(); showToast(crtMode ? 'Retro CRT On' : 'Retro CRT Off'); });
+      toggleMirror.addEventListener('click', () => { mirrorMode = !mirrorMode; syncToggleUI(); saveSettings(); showToast(mirrorMode ? 'Mirror Symmetry On' : 'Mirror Off'); });
+      toggleDj.addEventListener('click', () => {
+        autoDjMode = !autoDjMode;
+        syncToggleUI();
+        clearInterval(djTimer);
+        if (autoDjMode) {
+          showToast('Auto-DJ Active (12s cycle)');
+          djTimer = setInterval(() => {
+            const modeOpts = Array.from(selectMode.options);
+            const palOpts = Array.from(selectPalette.options);
+            selectMode.value = modeOpts[Math.floor(Math.random() * modeOpts.length)].value;
+            selectPalette.value = palOpts[Math.floor(Math.random() * palOpts.length)].value;
+            showToast(`DJ: ${selectMode.options[selectMode.selectedIndex].text}`);
+          }, 12000);
+        } else {
+          showToast('Auto-DJ Off');
+        }
+      });
+
+      // Snap (Photo)
+      btnSnap.addEventListener('click', () => {
+        try {
+          canvas.toBlob((blob) => {
+            if (!blob) return showToast('Snap failed');
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `gary-viz-${Date.now()}.png`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+            showToast('Snapshot saved');
+          }, 'image/png');
+        } catch (_) {
+          showToast('Snap unavailable');
+        }
+      });
+
+      // Audio-Synced Rec (Video + Mic Audio)
+      btnRec.addEventListener('click', () => {
+        if (isRecording && mediaRecorder) {
+          mediaRecorder.stop();
+          return;
+        }
+        try {
+          const stream = canvas.captureStream(30);
+          if (micStream) {
+            micStream.getAudioTracks().forEach(t => stream.addTrack(t));
+          }
+          const mimeCandidates = [
+            'video/webm;codecs=vp9,opus',
+            'video/webm;codecs=vp8,opus',
+            'video/webm',
+            'video/mp4'
+          ];
+          const mimeType = mimeCandidates.find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
+          recordedChunks = [];
+          mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+          mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) recordedChunks.push(e.data); };
+          mediaRecorder.onstop = () => {
+            isRecording = false;
+            btnRec.textContent = 'Rec';
+            const blob = new Blob(recordedChunks, { type: mimeType || 'video/webm' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `gary-viz-${Date.now()}.${(mimeType || '').includes('mp4') ? 'mp4' : 'webm'}`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 2000);
+            showToast('Recording saved');
+          };
+          mediaRecorder.start();
+          isRecording = true;
+          btnRec.textContent = 'Stop';
+          showToast('Recording with audio...');
+        } catch (_) {
+          showToast('Recording not supported here');
+        }
+      });
+
+      // Tap anywhere on canvas for Shockwave, double-tap for HUD toggle
+      let lastTap = 0;
+      canvas.addEventListener('pointerdown', (e) => {
+        if (startOverlay.style.display !== 'none') return;
+        shockwaves.push({ x: e.clientX, y: e.clientY, r: 8, alpha: 0.9, colIdx: Math.floor(Math.random() * numCols) });
+        const now = Date.now();
+        if (now - lastTap < 280) toggleHud();
+        lastTap = now;
+      });
+
+      // Swipe Left/Right to flip Modes
+      let touchStartX = null;
+      canvas.addEventListener('touchstart', (e) => { touchStartX = e.touches[0].clientX; }, { passive: true });
+      canvas.addEventListener('touchend', (e) => {
+        if (touchStartX === null || startOverlay.style.display !== 'none') return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        if (Math.abs(dx) > 75) {
+          const opts = selectMode.options;
+          const next = (selectMode.selectedIndex + (dx < 0 ? 1 : -1) + opts.length) % opts.length;
+          selectMode.selectedIndex = next;
+          saveSettings();
+          showToast(opts[next].text);
+        }
+        touchStartX = null;
+      }, { passive: true });
+
+      function updateSpectrum(now) {
+        const decay = parseInt(sliderFade.value, 10) / 100;
+        const gainMul = parseInt(sliderGain.value, 10) / 100;
+        const gateThresh = parseInt(sliderGate.value, 10) / 1000;
 
         if (!analyser || currentSourceType === 'idle') {
-          // Live gentle breathing animation behind glass splash screen
-          let bass = 0;
           for (let i = 0; i < numCols; i++) {
-            const x = i / Math.max(1, numCols - 1);
-            const wave = 0.22 + 0.18 * Math.sin(tAnim * 1.8 + x * Math.PI * 3.5) + 0.12 * Math.sin(tAnim * 2.9 - x * Math.PI * 2);
-            const target = Math.max(0.06, Math.min(0.65, wave));
-            levels[i] += (target - levels[i]) * 0.12;
-            peaks[i] = Math.max(peaks[i] - 0.008, levels[i]);
-            if (i < 6) bass += levels[i];
+            const t = i / numCols;
+            const v = 0.22 + 0.16 * Math.sin(now * 0.0018 + t * 7.5) + 0.08 * Math.cos(now * 0.0011 - t * 4);
+            levels[i] = levels[i] * 0.9 + Math.max(0.05, v) * 0.1;
+            peaks[i] = Math.max(levels[i], peaks[i] * 0.99);
           }
-          beatPulse = Math.max(0, beatPulse * 0.92);
+          beatPulse *= 0.9;
           return;
         }
 
@@ -437,50 +679,126 @@
 
         let sumSq = 0;
         for (let i = 0; i < timeData.length; i++) {
-          const v = (timeData[i] - 128) / 128;
-          sumSq += v * v;
+          const n = (timeData[i] - 128) / 128;
+          sumSq += n * n;
         }
         const rms = Math.sqrt(sumSq / timeData.length);
-        const gateVal = parseFloat(rangeGate.value) || 0.006;
-        const isSilent = currentSourceType === 'mic' ? (rms < gateVal) : (rms < 0.0005);
 
-        const maxBin = Math.floor(freqData.length * 0.22);
+        // Adaptive Room Noise Floor: learns quiet room hum smoothly
+        if (rms < roomNoiseFloor) {
+          roomNoiseFloor += (rms - roomNoiseFloor) * 0.12;
+        } else if (rms < roomNoiseFloor * 2.2) {
+          roomNoiseFloor += (rms - roomNoiseFloor) * 0.004;
+        }
+        const effectiveGate = Math.max(gateThresh, roomNoiseFloor * 1.15);
+        const isSilent = rms < effectiveGate;
+
+        const nyquist = (audioCtx ? audioCtx.sampleRate : 48000) / 2;
+        const minFreq = 24;
+        const maxFreq = Math.min(16000, nyquist * 0.85);
+        const logMin = Math.log10(minFreq);
+        const logSpan = Math.log10(maxFreq) - logMin;
+
+        let totalEnergy = 0;
+        const energyLimit = Math.floor(freqData.length * 0.35);
+        for (let i = 0; i < energyLimit; i++) totalEnergy += freqData[i];
+        const avgEnergy = totalEnergy / Math.max(1, energyLimit);
+
         let bassSum = 0;
+        const bassCount = Math.max(3, Math.floor(numCols * 0.14));
+        let frameMax = 0;
 
         for (let i = 0; i < numCols; i++) {
           let target = 0;
           if (!isSilent) {
-            const fracStart = i / numCols;
-            const fracEnd = (i + 1) / numCols;
-            const b0 = Math.floor(Math.pow(fracStart, 1.35) * maxBin);
-            const b1 = Math.max(b0 + 1, Math.floor(Math.pow(fracEnd, 1.35) * maxBin));
-            let sum = 0;
-            for (let b = b0; b < b1 && b < freqData.length; b++) sum += freqData[b];
-            const avg = sum / Math.max(1, b1 - b0);
-            const floor = currentSourceType === 'mic' ? 22 : 8;
-            const tilt = 1 + (i / numCols) * 0.85;
-            const val = Math.max(0, avg - floor) * tilt;
+            const ratio = i / numCols;
+            // True Logarithmic Frequency Mapping (24 Hz – 16 kHz)
+            const f0 = Math.pow(10, logMin + (i / numCols) * logSpan);
+            const f1 = Math.pow(10, logMin + ((i + 1) / numCols) * logSpan);
+            const start = Math.max(0, Math.floor((f0 / nyquist) * freqData.length));
+            const end = Math.min(freqData.length, Math.max(start + 1, Math.floor((f1 / nyquist) * freqData.length)));
+            let binSum = 0;
+            for (let b = start; b < end; b++) binSum += freqData[b];
+            const raw = binSum / Math.max(1, end - start);
+
+            // Bass / Mid / Treble EQ Tilt so highs dance evenly with lows
+            const tilt = 0.85 + Math.pow(ratio, 0.85) * 1.35;
+            const floor = 8;
+            const shifted = Math.max(0, raw * tilt - floor);
 
             if (useAutoGain) {
-              colCeilings[i] = Math.max(58, colCeilings[i] * 0.992, val);
-              target = (val / colCeilings[i]) * gain;
+              colCeilings[i] = Math.max(36, colCeilings[i] * 0.992, shifted);
+              target = shifted / colCeilings[i];
             } else {
-              target = (val / 180) * gain;
+              target = shifted / 140;
             }
+
+            // Active bounce ripple across ALL modes
+            const ripple = 0.55 + 0.45 * Math.sin(now * 0.008 + i * 0.42);
+            const bounce = Math.min(1, (avgEnergy / 65) * ripple * 0.34);
+            const activeGain = useAutoGain ? agcGain : gainMul;
+            target = Math.min(1, (target * 0.80 + bounce) * activeGain);
+            if (target > frameMax) frameMax = target;
           }
-          target = Math.max(0, Math.min(1, target));
+
+          // Fast Attack / Smooth Exponential Release
           if (target > levels[i]) {
-            levels[i] += (target - levels[i]) * 0.45;
+            levels[i] += (target - levels[i]) * 0.72;
           } else {
-            levels[i] += (target - levels[i]) * fade;
+            levels[i] = Math.max(target, levels[i] * decay);
           }
-          peaks[i] = Math.max(peaks[i] - 0.012, levels[i]);
-          if (i < Math.max(3, numCols * 0.12)) bassSum += levels[i];
+
+          // Peak-Hold Gravity (150ms hang time then smooth acceleration)
+          if (levels[i] >= peaks[i]) {
+            peaks[i] = levels[i];
+            peakHoldUntil[i] = now + 150;
+            peakVel[i] = 0;
+          } else if (now > peakHoldUntil[i]) {
+            peakVel[i] += 0.00055;
+            peaks[i] = Math.max(levels[i], peaks[i] - peakVel[i]);
+          }
+
+          if (i < bassCount) bassSum += levels[i];
         }
 
-        const bassAvg = bassSum / Math.max(3, numCols * 0.12);
-        if (bassAvg - prevBass > 0.10 && bassAvg > 0.35) {
+        // Automatic Gain Control (AGC): keeps peaks around ~78% so bars never max out
+        if (useAutoGain && !isSilent) {
+          if (frameMax > agcPeakEnv) {
+            agcPeakEnv += (frameMax - agcPeakEnv) * 0.18;
+          } else {
+            agcPeakEnv += (frameMax - agcPeakEnv) * 0.025;
+          }
+          const targetPeak = 0.78;
+          if (agcPeakEnv > 0.90) {
+            agcGain *= 0.965;
+          } else if (agcPeakEnv < 0.58) {
+            agcGain *= 1.018;
+          } else {
+            agcGain += ((agcGain * (targetPeak / Math.max(0.2, agcPeakEnv))) - agcGain) * 0.02;
+          }
+          agcGain = Math.max(0.5, Math.min(3.0, agcGain));
+          const sliderVal = Math.round(agcGain * 100);
+          if (Math.abs(parseInt(sliderGain.value, 10) - sliderVal) >= 2) {
+            sliderGain.value = sliderVal;
+          }
+        }
+
+        const bassAvg = bassSum / bassCount;
+        if (bassAvg - prevBass > 0.10 && bassAvg > 0.32) {
           beatPulse = 1.0;
+          if (now - lastBeatTime > 260) {
+            beatTimes.push(now);
+            lastBeatTime = now;
+            if (beatTimes.length > 8) beatTimes.shift();
+            if (beatTimes.length >= 3) {
+              const span = beatTimes[beatTimes.length - 1] - beatTimes[0];
+              const bpm = Math.round(((beatTimes.length - 1) * 60000) / span);
+              if (bpm >= 55 && bpm <= 200) {
+                currentBpm = bpm;
+                if (bpmText) bpmText.textContent = `${currentBpm} BPM`;
+              }
+            }
+          }
         } else {
           beatPulse *= 0.88;
         }
@@ -488,314 +806,304 @@
 
         beatDot.style.transform = `scale(${1 + beatPulse * 0.6})`;
         beatDot.style.backgroundColor = beatPulse > 0.35 ? '#f43f5e' : '#38bdf8';
-        beatEdgeGlow.style.opacity = (beatPulse * 0.72).toFixed(3);
+        if (beatEdgeGlow) {
+          beatEdgeGlow.style.opacity = (beatPulse * 0.72).toFixed(3);
+        }
       }
 
-      function drawRoundedRect(x, y, w, h, r) {
-        r = Math.min(r, w / 2, h / 2);
-        ctx.beginPath();
-        ctx.moveTo(x + r, y);
-        ctx.arcTo(x + w, y, x + w, y + h, r);
-        ctx.arcTo(x + w, y + h, x, y + h, r);
-        ctx.arcTo(x, y + h, x, y, r);
-        ctx.arcTo(x, y, x + w, y, r);
-        ctx.closePath();
-        ctx.fill();
-      }
-
-      function draw() {
-        updateSpectrum();
-
+      function draw(now) {
+        updateSpectrum(now);
         const w = window.innerWidth;
         const h = window.innerHeight;
+
+        const targetTop = hudHidden ? 0 : 58;
+        const targetBot = hudHidden ? 0 : 132;
+        padTopAnim += (targetTop - padTopAnim) * 0.14;
+        padBotAnim += (targetBot - padBotAnim) * 0.14;
+
+        const usableH = Math.max(40, h - padTopAnim - padBotAnim);
+        const baseY = h - padBotAnim;
+        const step = w / numCols;
+        const barW = Math.max(2, step - 2);
+        const mode = selectMode.value;
+
         ctx.save();
         ctx.fillStyle = '#05050a';
         ctx.fillRect(0, 0, w, h);
 
-        if (clubMode && beatPulse > 0.2) {
-          const mag = beatPulse * 6;
-          ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+        // Floating beat particles
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          p.y -= p.vy * (1 + beatPulse * 4.2);
+          p.x += p.vx;
+          if (p.y < -0.02) { p.y = 1.02; p.x = Math.random(); }
+          if (p.x < 0) p.x = 1;
+          if (p.x > 1) p.x = 0;
+          ctx.fillStyle = getPaletteColor(i % numCols, numCols, Math.min(0.95, p.alpha + beatPulse * 0.25));
+          ctx.beginPath();
+          ctx.arc(p.x * w, p.y * h, p.r + beatPulse * 1.4, 0, Math.PI * 2);
+          ctx.fill();
         }
 
-        const mode = selectMode.value;
-        const padX = Math.max(12, w * 0.03);
-        const usableW = w - padX * 2;
-        const step = usableW / numCols;
-        const gap = Math.max(2, step * 0.22);
-        const barW = Math.max(2, step - gap);
-        const topPad = Math.max(58, h * 0.12);
-        const botPad = Math.max(125, h * 0.18);
-        const usableH = Math.max(100, h - topPad - botPad);
-        const baseY = h - botPad;
+        if (clubMode && beatPulse > 0.2) {
+          const mag = beatPulse * 5;
+          ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+          ctx.fillStyle = `rgba(255,255,255,${beatPulse * 0.04})`;
+          ctx.fillRect(0, 0, w, h);
+        }
 
         ctx.shadowBlur = glowEnabled ? 14 : 0;
 
-        if (mode === 'petru') {
-          const segH = 9;
-          const segGap = 4;
-          const totalSegs = Math.floor(usableH * 0.85 / (segH + segGap));
-          const horizonY = baseY - usableH * 0.12;
+        if (mode === 'radial') {
+          const cx = w / 2, cy = padTopAnim + usableH / 2;
+          const r0 = Math.min(w, usableH) * 0.16;
+          const maxR = Math.min(w, usableH) * 0.34;
           for (let i = 0; i < numCols; i++) {
-            const x = padX + i * step;
-            const litSegs = Math.round(levels[i] * totalSegs);
-            const color = getPaletteColor(i, numCols, 1);
-            ctx.shadowBlur = 0;
-            ctx.fillStyle = 'rgba(255,255,255,0.045)';
-            for (let s = 0; s < totalSegs; s++) {
-              const sy = horizonY - (s + 1) * (segH + segGap);
-              drawRoundedRect(x, sy, barW, segH, 3);
-            }
-            ctx.shadowBlur = glowEnabled ? 12 : 0;
-            ctx.shadowColor = color;
-            ctx.fillStyle = color;
-            for (let s = 0; s < litSegs; s++) {
-              const sy = horizonY - (s + 1) * (segH + segGap);
-              drawRoundedRect(x, sy, barW, segH, 3);
-            }
-            // Reflection
-            ctx.shadowBlur = 0;
-            const refSegs = Math.min(5, Math.ceil(litSegs * 0.35));
-            for (let s = 0; s < refSegs; s++) {
-              ctx.fillStyle = getPaletteColor(i, numCols, 0.22 - s * 0.04);
-              drawRoundedRect(x, horizonY + 6 + s * (segH + 3), barW, segH * 0.7, 2);
-            }
-            // Peak cap
-            const py = horizonY - peaks[i] * totalSegs * (segH + segGap) - 6;
-            ctx.fillStyle = '#ffffff';
-            drawRoundedRect(x, py, barW, 3, 2);
+            const ang = (i / numCols) * Math.PI * 2 - Math.PI / 2;
+            const len = levels[i] * maxR;
+            const col = getPaletteColor(i, numCols, 1);
+            ctx.strokeStyle = col;
+            ctx.shadowColor = col;
+            ctx.lineWidth = Math.max(2, (Math.PI * 2 * r0) / numCols * 0.65);
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(ang) * r0, cy + Math.sin(ang) * r0);
+            ctx.lineTo(cx + Math.cos(ang) * (r0 + len), cy + Math.sin(ang) * (r0 + len));
+            ctx.stroke();
           }
-          // Crest line
+        } else if (mode === 'mirror-wave') {
+          const cy = padTopAnim + usableH / 2;
           ctx.beginPath();
-          ctx.strokeStyle = `rgba(255,255,255,${0.18 + beatPulse * 0.35})`;
-          ctx.lineWidth = 1.5;
           for (let i = 0; i < numCols; i++) {
-            const x = padX + i * step + barW / 2;
-            const y = horizonY - levels[i] * usableH * 0.85 - 10;
+            const x = (i / (numCols - 1)) * w;
+            const y = cy - levels[i] * (usableH * 0.46);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          for (let i = numCols - 1; i >= 0; i--) {
+            const x = (i / (numCols - 1)) * w;
+            const y = cy + levels[i] * (usableH * 0.46);
+            ctx.lineTo(x, y);
+          }
+          ctx.closePath();
+          const grad = ctx.createLinearGradient(0, 0, w, 0);
+          grad.addColorStop(0, getPaletteColor(0, numCols, 0.85));
+          grad.addColorStop(0.5, getPaletteColor(Math.floor(numCols / 2), numCols, 0.85));
+          grad.addColorStop(1, getPaletteColor(numCols - 1, numCols, 0.85));
+          ctx.fillStyle = grad;
+          ctx.shadowColor = grad;
+          ctx.fill();
+        } else if (mode === 'waveform') {
+          const cy = padTopAnim + usableH / 2;
+          ctx.beginPath();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = getPaletteColor(Math.floor(numCols / 2), numCols, 1);
+          ctx.shadowColor = ctx.strokeStyle;
+          for (let i = 0; i < timeData.length; i++) {
+            const x = (i / (timeData.length - 1)) * w;
+            const v = analyser ? (timeData[i] - 128) / 128 : Math.sin(now * 0.004 + i * 0.04) * 0.25;
+            const y = cy + v * usableH * 0.44;
             if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
           }
           ctx.stroke();
-        } else if (mode === 'pill-bars') {
+        } else if (mode === 'helix') {
+          const cy = padTopAnim + usableH / 2;
           for (let i = 0; i < numCols; i++) {
-            const x = padX + i * step;
-            const bh = Math.max(4, levels[i] * usableH);
-            const col = getPaletteColor(i, numCols, 1);
-            ctx.shadowColor = col;
-            ctx.fillStyle = col;
-            drawRoundedRect(x, baseY - bh, barW, bh, barW / 2);
-            ctx.fillStyle = '#fff';
+            const x = i * step + step / 2;
+            const amp = levels[i] * usableH * 0.42;
+            const off = Math.sin(now * 0.003 + i * 0.35) * amp;
+            const col1 = getPaletteColor(i, numCols, 0.95);
+            const col2 = getPaletteColor(numCols - 1 - i, numCols, 0.95);
+            ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+            ctx.lineWidth = 1.5;
             ctx.beginPath();
-            ctx.arc(x + barW / 2, baseY - peaks[i] * usableH - 8, Math.max(2, barW * 0.25), 0, Math.PI * 2);
+            ctx.moveTo(x, cy + off);
+            ctx.lineTo(x, cy - off);
+            ctx.stroke();
+            ctx.fillStyle = col1; ctx.shadowColor = col1;
+            ctx.beginPath(); ctx.arc(x, cy + off, 4 + levels[i] * 5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = col2; ctx.shadowColor = col2;
+            ctx.beginPath(); ctx.arc(x, cy - off, 4 + levels[i] * 5, 0, Math.PI * 2); ctx.fill();
+          }
+        } else if (mode === 'rings') {
+          const cx = w / 2, cy = padTopAnim + usableH / 2;
+          const rings = Math.min(18, numCols);
+          for (let i = 0; i < rings; i++) {
+            const r = 18 + i * (Math.min(w, usableH) * 0.025) + levels[i] * 26;
+            const col = getPaletteColor(i, rings, 0.85);
+            ctx.strokeStyle = col; ctx.shadowColor = col;
+            ctx.lineWidth = 2 + levels[i] * 4;
+            ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+          }
+        } else if (mode === 'starfield') {
+          const cx = w / 2, cy = h / 2;
+          const speed = 0.006 + beatPulse * 0.032;
+          for (let i = 0; i < stars.length; i++) {
+            const s = stars[i];
+            s.z -= speed;
+            if (s.z <= 0.01) { s.x = (Math.random() - 0.5) * 2; s.y = (Math.random() - 0.5) * 2; s.z = 1; }
+            const sx = cx + (s.x / s.z) * (w * 0.5);
+            const sy = cy + (s.y / s.z) * (h * 0.5);
+            const r = (1 - s.z) * 4 + beatPulse * 2;
+            ctx.fillStyle = getPaletteColor(i % numCols, numCols, 1 - s.z * 0.6);
+            ctx.beginPath(); ctx.arc(sx, sy, Math.max(0.8, r), 0, Math.PI * 2); ctx.fill();
+          }
+        } else if (mode === 'mountain') {
+          for (let layer = 2; layer >= 0; layer--) {
+            ctx.beginPath();
+            ctx.moveTo(0, baseY);
+            for (let i = 0; i < numCols; i++) {
+              const x = (i / (numCols - 1)) * w;
+              const y = baseY - levels[i] * usableH * (0.45 + layer * 0.24) - layer * 18;
+              ctx.lineTo(x, y);
+            }
+            ctx.lineTo(w, baseY);
+            ctx.closePath();
+            ctx.fillStyle = getPaletteColor(layer * Math.floor(numCols / 3), numCols, 0.35 + (2 - layer) * 0.22);
             ctx.fill();
           }
-        } else if (mode === 'reflect-bars') {
-          const midY = baseY - usableH * 0.28;
+        } else if (mode === 'matrix') {
           for (let i = 0; i < numCols; i++) {
-            const x = padX + i * step;
-            const bh = Math.max(2, levels[i] * usableH * 0.72);
-            const col = getPaletteColor(i, numCols, 1);
-            ctx.shadowColor = col;
-            ctx.fillStyle = col;
-            drawRoundedRect(x, midY - bh, barW, bh, 3);
-            ctx.shadowBlur = 0;
-            ctx.fillStyle = getPaletteColor(i, numCols, 0.22);
-            drawRoundedRect(x, midY + 4, barW, bh * 0.4, 3);
-            ctx.shadowBlur = glowEnabled ? 14 : 0;
+            matrixDrops[i] += 2 + levels[i] * 14;
+            if (matrixDrops[i] > h) matrixDrops[i] = 0;
+            const col = getPaletteColor(i, numCols, 0.9);
+            ctx.fillStyle = col; ctx.shadowColor = col;
+            ctx.fillRect(i * step, matrixDrops[i], barW, 18 + levels[i] * 80);
           }
-        } else if (mode === 'dual-bars') {
+        } else if (mode === 'spiral') {
+          const cx = w / 2, cy = padTopAnim + usableH / 2;
           for (let i = 0; i < numCols; i++) {
-            const x = padX + i * step;
-            const bh = Math.max(3, levels[i] * usableH * 0.85);
+            const ang = i * 0.45 + now * 0.002;
+            const r = (i / numCols) * Math.min(w, usableH) * 0.42 + levels[i] * 28;
             const col = getPaletteColor(i, numCols, 1);
-            ctx.shadowColor = col;
-            ctx.fillStyle = col;
-            if (i % 2 === 0) drawRoundedRect(x, baseY - bh, barW, bh, 4);
-            else drawRoundedRect(x, topPad, barW, bh, 4);
+            ctx.fillStyle = col; ctx.shadowColor = col;
+            ctx.beginPath(); ctx.arc(cx + Math.cos(ang) * r, cy + Math.sin(ang) * r, 3 + levels[i] * 7, 0, Math.PI * 2); ctx.fill();
           }
-        } else if (mode === 'capsule-stack' || mode === 'eq-80s') {
-          const segH = mode === 'eq-80s' ? 8 : 10;
-          const segGap = 4;
-          const totalSegs = Math.floor(usableH / (segH + segGap));
+        } else if (mode === 'orbs') {
           for (let i = 0; i < numCols; i++) {
-            const x = padX + i * step;
-            const lit = Math.round(levels[i] * totalSegs);
+            const x = i * step + step / 2;
+            const y = baseY - levels[i] * usableH * 0.85 - 12;
+            const col = getPaletteColor(i, numCols, 0.9);
+            ctx.fillStyle = col; ctx.shadowColor = col;
+            ctx.beginPath(); ctx.arc(x, y, Math.max(4, barW * 0.48 + levels[i] * 8), 0, Math.PI * 2); ctx.fill();
+          }
+        } else if (mode === 'diamonds') {
+          for (let i = 0; i < numCols; i++) {
+            const x = i * step + step / 2;
+            const rows = Math.max(1, Math.round(levels[i] * 12));
             const col = getPaletteColor(i, numCols, 1);
-            ctx.shadowColor = col;
-            ctx.fillStyle = col;
-            for (let s = 0; s < lit; s++) {
-              const sy = baseY - (s + 1) * (segH + segGap);
-              drawRoundedRect(x, sy, barW, segH, mode === 'eq-80s' ? 2 : segH / 2);
+            ctx.fillStyle = col; ctx.shadowColor = col;
+            for (let r = 0; r < rows; r++) {
+              const cy = baseY - r * (usableH / 13) - 10;
+              const s = Math.min(barW * 0.48, usableH / 28);
+              ctx.beginPath();
+              ctx.moveTo(x, cy - s); ctx.lineTo(x + s, cy); ctx.lineTo(x, cy + s); ctx.lineTo(x - s, cy);
+              ctx.closePath(); ctx.fill();
             }
           }
-        } else if (mode === 'arc-bars') {
-          const cx = w / 2;
-          const cy = h * 0.96;
-          const rInner = Math.min(w, h) * 0.34;
+        } else if (mode === 'bars' || mode === 'peaks' || mode === 'lines' || mode === 'pills') {
           for (let i = 0; i < numCols; i++) {
-            const angle = Math.PI + (i / Math.max(1, numCols - 1)) * Math.PI;
-            const len = 10 + levels[i] * usableH * 0.6;
+            const x = i * step;
+            const bh = levels[i] * usableH;
             const col = getPaletteColor(i, numCols, 1);
-            ctx.shadowColor = col;
-            ctx.strokeStyle = col;
-            ctx.lineWidth = Math.max(3, barW * 0.75);
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            ctx.moveTo(cx + Math.cos(angle) * rInner, cy + Math.sin(angle) * rInner);
-            ctx.lineTo(cx + Math.cos(angle) * (rInner + len), cy + Math.sin(angle) * (rInner + len));
-            ctx.stroke();
+            ctx.fillStyle = col; ctx.shadowColor = col;
+            const rw = mode === 'lines' ? Math.max(2, barW * 0.35) : barW;
+            ctx.fillRect(x + (barW - rw) / 2, baseY - bh, rw, bh);
+            if (mode === 'peaks') {
+              ctx.fillStyle = '#fff';
+              ctx.fillRect(x, baseY - peaks[i] * usableH - 4, barW, 3);
+            }
           }
-        } else if (mode === 'laser') {
+        } else if (mode === 'mirror-bars') {
+          const cy = padTopAnim + usableH / 2;
           for (let i = 0; i < numCols; i++) {
-            const x = padX + i * step + barW / 2;
-            const bh = Math.max(6, levels[i] * usableH);
+            const x = i * step;
+            const bh = levels[i] * usableH * 0.46;
             const col = getPaletteColor(i, numCols, 1);
-            ctx.shadowColor = col;
-            ctx.strokeStyle = col;
-            ctx.lineWidth = 2.5;
-            ctx.beginPath();
-            ctx.moveTo(x, baseY);
-            ctx.lineTo(x, baseY - bh);
-            ctx.stroke();
+            ctx.fillStyle = col; ctx.shadowColor = col;
+            ctx.fillRect(x, cy - bh, barW, bh * 2);
           }
-        } else {
-          // LED Matrix Bars (default)
-          const segH = 8;
-          const segGap = 3;
+        } else if (mode === 'hifi') {
+          const segH = 2.5, segGap = 3.5;
           const totalSegs = Math.floor(usableH / (segH + segGap));
           for (let i = 0; i < numCols; i++) {
-            const x = padX + i * step;
+            const x = i * step;
             const lit = Math.round(levels[i] * totalSegs);
             const col = getPaletteColor(i, numCols, 1);
-            ctx.shadowColor = col;
             ctx.fillStyle = col;
+            ctx.shadowColor = col;
             for (let s = 0; s < lit; s++) {
               const sy = baseY - (s + 1) * (segH + segGap);
-              ctx.fillRect(x, sy, barW, segH);
+              ctx.fillRect(x + 1, sy, Math.max(2, barW - 2), segH);
+            }
+            if (peaks[i] > 0.02) {
+              ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+              ctx.fillRect(x + 1, baseY - Math.round(peaks[i] * totalSegs) * (segH + segGap) - 2, Math.max(2, barW - 2), 2);
+            }
+          }
+        } else {
+          // Default LED / Petru / Grid / Dots / Blocks
+          const segH = 8, segGap = 3;
+          const totalSegs = Math.floor(usableH / (segH + segGap));
+          for (let i = 0; i < numCols; i++) {
+            const x = i * step;
+            const lit = Math.round(levels[i] * totalSegs);
+            const col = getPaletteColor(i, numCols, 1);
+            ctx.fillStyle = col; ctx.shadowColor = col;
+            for (let s = 0; s < lit; s++) {
+              const sy = baseY - (s + 1) * (segH + segGap);
+              if (mode === 'dots') {
+                ctx.beginPath(); ctx.arc(x + barW / 2, sy + segH / 2, Math.min(barW / 2, segH / 2), 0, Math.PI * 2); ctx.fill();
+              } else {
+                ctx.fillRect(x, sy, barW, segH);
+              }
             }
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(x, baseY - peaks[i] * usableH - 4, barW, 3);
           }
         }
 
+        // Optional horizontal Mirror Symmetry (seamless, no center divider)
+        if (mirrorMode) {
+          try {
+            const halfW = Math.ceil(w / 2);
+            const srcHalfW = Math.ceil(canvas.width / 2);
+            ctx.save();
+            ctx.shadowBlur = 0;
+            ctx.globalAlpha = 1.0;
+            ctx.translate(w, 0);
+            ctx.scale(-1, 1);
+            ctx.drawImage(canvas, 0, 0, Math.max(1, srcHalfW), canvas.height, 0, 0, halfW, h);
+            ctx.restore();
+          } catch (_) {}
+        }
+
+        // Tap-to-Drop Shockwaves
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const s = shockwaves[i];
+          s.r += 10 + beatPulse * 8;
+          s.alpha -= 0.025;
+          if (s.alpha <= 0) { shockwaves.splice(i, 1); continue; }
+          ctx.strokeStyle = getPaletteColor(s.colIdx, numCols, s.alpha);
+          ctx.lineWidth = 3;
+          ctx.shadowBlur = glowEnabled ? 12 : 0;
+          ctx.shadowColor = ctx.strokeStyle;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Translucent watermark badge
+        ctx.shadowBlur = 0;
+        ctx.font = '700 11px Inter, sans-serif';
+        ctx.fillStyle = `rgba(255,255,255,${0.12 + beatPulse * 0.14})`;
+        ctx.textAlign = 'right';
+        ctx.fillText('GARY VIZ', w - 16, h - 14);
+
         ctx.restore();
         requestAnimationFrame(draw);
       }
 
-      // Snap (Photo)
-      btnSnap.addEventListener('click', () => {
-        canvas.toBlob((blob) => {
-          if (!blob) return showToast('Snap failed');
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = `gary-viz-${Date.now()}.png`;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
-          showToast('Snapshot saved');
-        }, 'image/png');
-      });
-
-      // Rec (Video + Mic Audio)
-      btnRec.addEventListener('click', () => {
-        if (!isRecording) {
-          try {
-            const stream = canvas.captureStream(30);
-            if (micStream && micStream.getAudioTracks().length > 0) {
-              micStream.getAudioTracks().forEach(t => stream.addTrack(t));
-            }
-            const types = ['video/webm;codecs=vp9', 'video/webm', 'video/mp4'];
-            const mimeType = types.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
-            mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
-            recordedChunks = [];
-            mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) recordedChunks.push(e.data); };
-            mediaRecorder.onstop = () => {
-              const blob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || 'video/webm' });
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement('a');
-              a.href = url;
-              a.download = `gary-viz-${Date.now()}.${blob.type.includes('mp4') ? 'mp4' : 'webm'}`;
-              document.body.appendChild(a);
-              a.click();
-              a.remove();
-              setTimeout(() => URL.revokeObjectURL(url), 1500);
-              showToast('Recording saved');
-            };
-            mediaRecorder.start();
-            isRecording = true;
-            btnRec.textContent = 'Stop';
-            btnRec.classList.add('text-rose-400');
-            showToast('Recording...');
-          } catch (_) {
-            showToast('Recording not supported on this device');
-          }
-        } else {
-          isRecording = false;
-          if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
-          btnRec.textContent = 'Rec';
-          btnRec.classList.remove('text-rose-400');
-        }
-      });
-
-      // Cast / AirPlay
-      btnCast.addEventListener('click', () => {
-        try {
-          if (!castVideo.srcObject) castVideo.srcObject = canvas.captureStream(30);
-          castVideo.play().catch(() => {});
-          if (typeof castVideo.webkitShowPlaybackTargetPicker === 'function') {
-            castVideo.webkitShowPlaybackTargetPicker();
-          } else if (castVideo.remote && typeof castVideo.remote.prompt === 'function') {
-            castVideo.remote.prompt().catch(() => showToast('Use Chrome Cast Tab or Screen Mirroring'));
-          } else {
-            showToast('Use AirPlay Screen Mirroring or Cast Tab');
-          }
-        } catch (_) {
-          showToast('Use AirPlay Screen Mirroring or Cast Tab');
-        }
-      });
-
-      btnReset.addEventListener('click', resetToDefaults);
-      selectMode.addEventListener('change', savePresets);
-      selectPalette.addEventListener('change', savePresets);
-      rangeCols.addEventListener('input', () => { numCols = parseInt(rangeCols.value, 10) || 52; savePresets(); });
-      rangeGain.addEventListener('input', savePresets);
-      rangeFade.addEventListener('input', savePresets);
-      rangeGate.addEventListener('input', savePresets);
-
-      toggleAuto.addEventListener('click', () => { useAutoGain = !useAutoGain; syncToggleUI(); savePresets(); });
-      toggleGlow.addEventListener('click', () => { glowEnabled = !glowEnabled; syncToggleUI(); savePresets(); });
-      toggleClub.addEventListener('click', () => { clubMode = !clubMode; syncToggleUI(); savePresets(); });
-
-      const VIBE_PRESETS = {
-        'late-night': { mode: 'petru', palette: 'ocean', cols: 44, gain: 1.0, fade: 0.10, glow: true, club: false },
-        'club-laser': { mode: 'laser', palette: 'cyber', cols: 56, gain: 1.25, fade: 0.16, glow: true, club: true },
-        'retro-80s': { mode: 'eq-80s', palette: 'synthwave', cols: 40, gain: 1.1, fade: 0.12, glow: true, club: false },
-        'minimal': { mode: 'pill-bars', palette: 'mono', cols: 36, gain: 0.95, fade: 0.09, glow: false, club: false },
-        'festival': { mode: 'arc-bars', palette: 'rainbow', cols: 60, gain: 1.3, fade: 0.15, glow: true, club: true }
-      };
-      document.querySelectorAll('.vibe-btn').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-          const v = VIBE_PRESETS[e.currentTarget.dataset.vibe];
-          if (!v) return;
-          selectMode.value = v.mode;
-          selectPalette.value = v.palette;
-          rangeCols.value = String(v.cols);
-          numCols = v.cols;
-          rangeGain.value = String(v.gain);
-          rangeFade.value = String(v.fade);
-          glowEnabled = v.glow;
-          clubMode = v.club;
-          syncToggleUI();
-          savePresets();
-          showToast(`Vibe: ${e.currentTarget.textContent}`);
-        });
-      });
-
-      window.onload = () => {
-        resize();
-        loadPresets();
-        draw();
-      };
+      requestAnimationFrame(draw);
     })();
   </script>
 </body>
