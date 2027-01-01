@@ -301,7 +301,7 @@
       let beatPulse = 0;
       let shakeX = 0;
       let shakeY = 0;
-      let globalFloor = 18;
+      let globalFloor = 26;
       let globalCeiling = 160;
       let avgKick = 0;
       let avgSnare = 0;
@@ -514,6 +514,9 @@
           micStream = await navigator.mediaDevices.getUserMedia({
             audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
           });
+          if (audioCtx.state === 'suspended') {
+            await audioCtx.resume();
+          }
           activeSource = audioCtx.createMediaStreamSource(micStream);
           activeSource.connect(analyser);
           currentSourceType = 'mic';
@@ -660,6 +663,31 @@
         const gain = parseFloat(rangeGain.value) || 1.0;
         const fade = parseFloat(rangeFade.value) || 0.12;
 
+        // Calculate RMS energy from time-domain waveform for a Safari-friendly noise gate
+        let rmsSum = 0;
+        for (let i = 0; i < timeArray.length; i++) {
+          const sample = (timeArray[i] - 128) / 128;
+          rmsSum += sample * sample;
+        }
+        const rms = Math.sqrt(rmsSum / timeArray.length);
+        const isMic = currentSourceType === 'mic';
+        const isSilent = isMic ? (rms < 0.008) : (rms < 0.0005);
+
+        if (isSilent) {
+          kickEnergy *= 0.78;
+          snareEnergy *= 0.78;
+          beatPulse *= 0.80;
+          shakeX *= 0.70;
+          shakeY *= 0.70;
+          beatDot.style.transform = 'scale(1)';
+          beatDot.style.backgroundColor = '#38bdf8';
+          for (let i = 0; i < numCols; i++) {
+            barValues[i] = Math.max(0, barValues[i] - fade * 0.75);
+            peakValues[i] = Math.max(0, peakValues[i] - fade * 0.28);
+          }
+          return;
+        }
+
         // Kick & snare raw energy
         let kSum = 0;
         for (let i = 1; i <= 10; i++) kSum += dataArray[i];
@@ -677,7 +705,7 @@
 
         // Beat detection + BPM tracking
         const now = performance.now();
-        if (kickDelta > 22 && now - lastBeatTime > 260) {
+        if (kickDelta > (isMic ? 28 : 22) && now - lastBeatTime > 260) {
           const dt = now - lastBeatTime;
           lastBeatTime = now;
           beatPulse = 1.0;
@@ -704,10 +732,12 @@
 
         // Logarithmic musical mapping so all columns stay lively
         const minBin = 1;
-        const maxBin = Math.floor(binCount * (useAutoGain ? 0.36 : 0.75));
+        const maxBin = Math.floor(binCount * (useAutoGain ? 0.22 : 0.45));
         const rawTargets = new Float32Array(numCols);
+        const floor = isMic ? 28 : 8;
 
         for (let i = 0; i < numCols; i++) {
+          const colRatio = i / Math.max(1, numCols - 1);
           let startIdx, endIdx;
           if (useAutoGain) {
             const t0 = i / numCols;
@@ -729,18 +759,21 @@
           const flux = Math.max(0, avg - prevBins[i]);
           prevBins[i] = avg;
 
+          // Progressive treble boost so right-side columns match the energy of the bass
+          const tiltBoost = 1.0 + colRatio * 1.15;
+
           let target;
           if (useAutoGain) {
-            colCeilings[i] = Math.max(colCeilings[i] * 0.996, avg, 48);
-            const span = Math.max(24, colCeilings[i] * 1.12 - globalFloor);
-            const levelNorm = Math.max(0, (avg - globalFloor) / span);
-            const fluxNorm = Math.max(0, flux / (span * 0.55));
-            const ripple = beatPulse * (0.20 + 0.16 * Math.sin(i * 0.45 + now * 0.01));
-            target = (fluxNorm * 0.48 + levelNorm * 0.52 + ripple * 0.35 + kickEnergy * 0.14 + snareEnergy * 0.12) * gain;
+            colCeilings[i] = Math.max(colCeilings[i] * 0.996, avg, isMic ? 64 : 46);
+            const span = Math.max(22, colCeilings[i] * 1.08 - floor);
+            const levelNorm = Math.max(0, (avg - floor) / span);
+            const fluxNorm = Math.max(0, flux / (span * 0.5));
+            const ripple = beatPulse * (0.2 + 0.14 * Math.sin(i * 0.45 + now * 0.01));
+            target = ((fluxNorm * 0.45 + levelNorm * 0.55) * tiltBoost + ripple * 0.3 + kickEnergy * 0.14 + snareEnergy * 0.16) * gain;
           } else {
-            target = (avg / 255) * gain;
+            target = Math.max(0, (avg - (isMic ? 28 : 0)) / 255) * tiltBoost * gain;
           }
-          rawTargets[i] = Math.min(1, Math.max(0.02, target));
+          rawTargets[i] = Math.min(1, Math.max(0, target));
         }
 
         // Spatial neighbor smoothing so bars move harmoniously across full width
